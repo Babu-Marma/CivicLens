@@ -17,7 +17,12 @@ CivicLens is an intelligent civic service platform designed to help citizens sub
 - Audit Trail
 
 ## Technology Stack
-To be decided by the team.
+## Technology Stack
+
+- Frontend: HTML, CSS, JavaScript
+- Backend: Python (Flask)
+- Database: SQLite
+- AI/NLP: Python
 
 ## Project
 YSSE INNOVATION 1.0 – Inter-Wing Hackathon Competition 2026
