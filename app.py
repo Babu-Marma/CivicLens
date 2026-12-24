@@ -280,12 +280,13 @@ def submit_complaint():
     return render_template("submit_complaint.html")
 
 
-# Admin Dashboard
+# Admin Dashboard with Analytics
 @app.route("/admin")
 def admin_dashboard():
 
     conn = get_db_connection()
 
+    # Basic Statistics
     total = conn.execute(
         "SELECT COUNT(*) FROM complaints"
     ).fetchone()[0]
@@ -298,6 +299,38 @@ def admin_dashboard():
         "SELECT COUNT(*) FROM complaints WHERE status = 'Resolved'"
     ).fetchone()[0]
 
+    # Category-wise Analytics
+    category_stats = conn.execute("""
+        SELECT
+            COALESCE(ai_category, 'Unknown') AS category,
+            COUNT(*) AS count
+        FROM complaints
+        GROUP BY ai_category
+        ORDER BY count DESC
+    """).fetchall()
+
+    # Priority-wise Analytics
+    priority_stats = conn.execute("""
+        SELECT
+            COALESCE(priority, 'Unknown') AS priority,
+            COUNT(*) AS count
+        FROM complaints
+        GROUP BY priority
+        ORDER BY count DESC
+    """).fetchall()
+
+    # Location-wise Analytics
+    location_stats = conn.execute("""
+        SELECT
+            location,
+            COUNT(*) AS count
+        FROM complaints
+        GROUP BY location
+        ORDER BY count DESC
+        LIMIT 7
+    """).fetchall()
+
+    # Recent Complaints
     complaints = conn.execute(
         "SELECT * FROM complaints ORDER BY id DESC"
     ).fetchall()
@@ -309,7 +342,10 @@ def admin_dashboard():
         total=total,
         pending=pending,
         resolved=resolved,
-        complaints=complaints
+        complaints=complaints,
+        category_stats=category_stats,
+        priority_stats=priority_stats,
+        location_stats=location_stats
     )
 
 

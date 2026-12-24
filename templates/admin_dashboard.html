@@ -4,8 +4,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Admin Dashboard | CivicLens</title>
+
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+    <!-- Chart.js Library -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <style>
         .dashboard {
@@ -34,6 +39,48 @@
             color: #176b55;
         }
 
+        /* Analytics Charts */
+        .analytics-section {
+            margin: 35px 0;
+        }
+
+        .analytics-section > h2 {
+            margin-bottom: 20px;
+        }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 22px;
+        }
+
+        .chart-card {
+            background: white;
+            padding: 22px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+            min-width: 0;
+        }
+
+        .chart-card h3 {
+            color: #176b55;
+            margin-bottom: 20px;
+            font-size: 18px;
+        }
+
+        .chart-wrapper {
+            position: relative;
+            width: 100%;
+            height: 280px;
+        }
+
+        .chart-empty {
+            text-align: center;
+            color: #777;
+            padding: 30px 10px;
+        }
+
+        /* Complaints Table */
         .table-container {
             overflow-x: auto;
             background: white;
@@ -127,6 +174,7 @@
             margin-top: 4px;
         }
 
+        /* Status Update */
         .status-form {
             display: flex;
             gap: 8px;
@@ -157,6 +205,10 @@
             .dashboard {
                 padding: 12px;
             }
+
+            .chart-card {
+                padding: 15px;
+            }
         }
     </style>
 </head>
@@ -175,6 +227,7 @@
         <h1>Admin Dashboard</h1>
         <p>Public Service Complaint Management Overview</p>
 
+        <!-- Basic Statistics -->
         <section class="stats">
 
             <div class="stat-card">
@@ -194,11 +247,61 @@
 
         </section>
 
+
+        <!-- Analytics Dashboard -->
+        <section class="analytics-section">
+
+            <h2>Complaint Analytics & Insights</h2>
+
+            <div class="charts-grid">
+
+                <!-- Category Chart -->
+                <div class="chart-card">
+
+                    <h3>Category-wise Complaints</h3>
+
+                    <div class="chart-wrapper">
+                        <canvas id="categoryChart"></canvas>
+                    </div>
+
+                </div>
+
+
+                <!-- Priority Chart -->
+                <div class="chart-card">
+
+                    <h3>Priority Distribution</h3>
+
+                    <div class="chart-wrapper">
+                        <canvas id="priorityChart"></canvas>
+                    </div>
+
+                </div>
+
+
+                <!-- Location Chart -->
+                <div class="chart-card">
+
+                    <h3>Location-wise Complaints</h3>
+
+                    <div class="chart-wrapper">
+                        <canvas id="locationChart"></canvas>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- Recent Complaints Table -->
         <section class="table-container">
 
             <h2>Recent Complaints</h2>
 
             <table>
+
                 <thead>
                     <tr>
                         <th>Complaint ID</th>
@@ -215,7 +318,9 @@
                 </thead>
 
                 <tbody>
+
                     {% for complaint in complaints %}
+
                     <tr>
 
                         <td>{{ complaint['complaint_id'] }}</td>
@@ -239,21 +344,28 @@
                                 {% elif priority == 'Low' %}priority-low
                                 {% else %}priority-unknown
                                 {% endif %}">
+
                                 {{ priority }}
+
                             </span>
                         </td>
 
-                        <!-- Duplicate Detection Result -->
+                        <!-- Duplicate Detection -->
                         <td>
+
                             {% if complaint['duplicate_of'] %}
 
                                 <span class="duplicate-alert">
+
                                     Potential Duplicate
+
                                     <span class="duplicate-id">
                                         {{ complaint['duplicate_of'] }}
                                     </span>
+
                                     Similarity:
                                     {{ "%.2f"|format(complaint['duplicate_score'] or 0) }}%
+
                                 </span>
 
                             {% else %}
@@ -263,6 +375,7 @@
                                 </span>
 
                             {% endif %}
+
                         </td>
 
                         <td>{{ complaint['location'] }}</td>
@@ -271,12 +384,15 @@
                             {{ complaint['status'] }}
                         </td>
 
+                        <!-- Update Status -->
                         <td>
+
                             <form class="status-form"
                                   action="{{ url_for('update_status', complaint_id=complaint['id']) }}"
                                   method="POST">
 
                                 <select name="status" required>
+
                                     <option value="Submitted"
                                         {% if complaint['status'] == 'Submitted' %}selected{% endif %}>
                                         Submitted
@@ -291,11 +407,13 @@
                                         {% if complaint['status'] == 'Resolved' %}selected{% endif %}>
                                         Resolved
                                     </option>
+
                                 </select>
 
                                 <button type="submit">Update</button>
 
                             </form>
+
                         </td>
 
                         <td>{{ complaint['created_at'] }}</td>
@@ -303,16 +421,187 @@
                     </tr>
 
                     {% else %}
+
                     <tr>
                         <td colspan="10">No complaints found.</td>
                     </tr>
+
                     {% endfor %}
+
                 </tbody>
+
             </table>
 
         </section>
 
     </main>
+
+
+    <!-- Analytics Chart JavaScript -->
+    <script>
+
+        // Category Analytics Data
+        const categoryLabels = [
+            {% for item in category_stats %}
+                {{ item['category'] | tojson }}{% if not loop.last %},{% endif %}
+            {% endfor %}
+        ];
+
+        const categoryValues = [
+            {% for item in category_stats %}
+                {{ item['count'] }}{% if not loop.last %},{% endif %}
+            {% endfor %}
+        ];
+
+
+        // Priority Analytics Data
+        const priorityLabels = [
+            {% for item in priority_stats %}
+                {{ item['priority'] | tojson }}{% if not loop.last %},{% endif %}
+            {% endfor %}
+        ];
+
+        const priorityValues = [
+            {% for item in priority_stats %}
+                {{ item['count'] }}{% if not loop.last %},{% endif %}
+            {% endfor %}
+        ];
+
+
+        // Location Analytics Data
+        const locationLabels = [
+            {% for item in location_stats %}
+                {{ item['location'] | tojson }}{% if not loop.last %},{% endif %}
+            {% endfor %}
+        ];
+
+        const locationValues = [
+            {% for item in location_stats %}
+                {{ item['count'] }}{% if not loop.last %},{% endif %}
+            {% endfor %}
+        ];
+
+
+        // Category-wise Doughnut Chart
+        new Chart(document.getElementById('categoryChart'), {
+
+            type: 'doughnut',
+
+            data: {
+                labels: categoryLabels,
+
+                datasets: [{
+                    label: 'Complaints',
+                    data: categoryValues,
+
+                    backgroundColor: [
+                        '#176b55',
+                        '#3b82f6',
+                        '#f59e0b',
+                        '#ef4444',
+                        '#8b5cf6',
+                        '#14b8a6',
+                        '#ec4899'
+                    ],
+
+                    borderWidth: 2,
+                    borderColor: '#ffffff'
+                }]
+            },
+
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+
+                plugins: {
+                    legend: {
+                        position: 'bottom'
+                    }
+                }
+            }
+
+        });
+
+
+        // Priority Distribution Pie Chart
+        new Chart(document.getElementById('priorityChart'), {
+
+            type: 'pie',
+
+            data: {
+                labels: priorityLabels,
+
+                datasets: [{
+                    label: 'Complaints',
+                    data: priorityValues,
+
+                    backgroundColor: [
+                        '#ef4444',
+                        '#f59e0b',
+                        '#22c55e',
+                        '#9ca3af'
+                    ],
+
+                    borderWidth: 2,
+                    borderColor: '#ffffff'
+                }]
+            },
+
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+
+                plugins: {
+                    legend: {
+                        position: 'bottom'
+                    }
+                }
+            }
+
+        });
+
+
+        // Location-wise Bar Chart
+        new Chart(document.getElementById('locationChart'), {
+
+            type: 'bar',
+
+            data: {
+                labels: locationLabels,
+
+                datasets: [{
+                    label: 'Number of Complaints',
+                    data: locationValues,
+
+                    backgroundColor: '#176b55',
+                    borderRadius: 6
+                }]
+            },
+
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+
+                scales: {
+                    y: {
+                        beginAtZero: true,
+
+                        ticks: {
+                            precision: 0
+                        }
+                    }
+                },
+
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                }
+            }
+
+        });
+
+    </script>
 
 </body>
 </html>
