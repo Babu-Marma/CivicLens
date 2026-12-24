@@ -9,7 +9,7 @@
 
     <style>
         .dashboard {
-            max-width: 1300px;
+            max-width: 1400px;
             margin: 40px auto;
             padding: 20px;
         }
@@ -45,7 +45,7 @@
             width: 100%;
             border-collapse: collapse;
             margin-top: 15px;
-            min-width: 1050px;
+            min-width: 1250px;
         }
 
         th, td {
@@ -72,6 +72,34 @@
             border-radius: 20px;
             font-size: 13px;
             font-weight: bold;
+        }
+
+        .priority {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        .priority-high {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+
+        .priority-medium {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .priority-low {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .priority-unknown {
+            background: #e5e7eb;
+            color: #374151;
         }
 
         .status-form {
@@ -152,6 +180,7 @@
                         <th>Name</th>
                         <th>User Category</th>
                         <th>AI Detected Category</th>
+                        <th>AI Priority</th>
                         <th>Location</th>
                         <th>Status</th>
                         <th>Update Status</th>
@@ -172,6 +201,19 @@
                         <td>
                             <span class="ai-category">
                                 {{ complaint['ai_category'] or 'Not Classified' }}
+                            </span>
+                        </td>
+
+                        <td>
+                            {% set priority = complaint['priority'] or 'Unknown' %}
+
+                            <span class="priority
+                                {% if priority == 'High' %}priority-high
+                                {% elif priority == 'Medium' %}priority-medium
+                                {% elif priority == 'Low' %}priority-low
+                                {% else %}priority-unknown
+                                {% endif %}">
+                                {{ priority }}
                             </span>
                         </td>
 
@@ -214,7 +256,7 @@
 
                     {% else %}
                     <tr>
-                        <td colspan="8">No complaints found.</td>
+                        <td colspan="9">No complaints found.</td>
                     </tr>
                     {% endfor %}
                 </tbody>

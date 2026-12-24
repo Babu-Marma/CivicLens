@@ -1,7 +1,7 @@
 
 from flask import Flask, render_template, request, redirect, url_for
 from werkzeug.utils import secure_filename
-from ai.classifier import classify_complaint
+from ai.classifier import classify_complaint, assess_priority
 
 import os
 import sqlite3
@@ -41,11 +41,12 @@ def init_db():
             evidence TEXT,
             status TEXT DEFAULT 'Submitted',
             created_at TEXT,
-            ai_category TEXT
+            ai_category TEXT,
+            priority TEXT
         )
     """)
 
-    # Add ai_category to existing database if missing
+    # Check existing database columns
     columns = [
         row["name"]
         for row in conn.execute(
@@ -53,9 +54,16 @@ def init_db():
         ).fetchall()
     ]
 
+    # Add AI Category column if missing
     if "ai_category" not in columns:
         conn.execute(
             "ALTER TABLE complaints ADD COLUMN ai_category TEXT"
+        )
+
+    # Add Priority column if missing
+    if "priority" not in columns:
+        conn.execute(
+            "ALTER TABLE complaints ADD COLUMN priority TEXT"
         )
 
     conn.commit()
@@ -84,6 +92,9 @@ def submit_complaint():
 
         # AI Complaint Classification
         ai_category = classify_complaint(description)
+
+        # AI Priority Assessment
+        priority = assess_priority(description)
 
         # Evidence Upload
         evidence = request.files.get("evidence")
@@ -119,17 +130,19 @@ def submit_complaint():
                 name,
                 category,
                 ai_category,
+                priority,
                 location,
                 description,
                 evidence,
                 created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             complaint_id,
             name,
             category,
             ai_category,
+            priority,
             location,
             description,
             filename,
@@ -142,7 +155,8 @@ def submit_complaint():
         return (
             f"Complaint submitted successfully! "
             f"Your ID: {complaint_id} | "
-            f"AI Category: {ai_category}"
+            f"AI Category: {ai_category} | "
+            f"Priority: {priority}"
         )
 
     return render_template("submit_complaint.html")
