@@ -452,6 +452,85 @@
             color: var(--teal);
         }
 
+        .tracking-task-card,
+        .tracking-accountability {
+            margin: 0 30px 24px;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            background: #fbfdfc;
+            padding: 18px;
+        }
+
+        .tracking-card-header {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            margin-bottom: 14px;
+            color: var(--navy);
+            font-weight: 800;
+        }
+
+        .tracking-card-icon {
+            display: inline-grid;
+            width: 34px;
+            height: 34px;
+            place-items: center;
+            border-radius: 9px;
+            background: #e5f5f1;
+            color: var(--teal);
+        }
+
+        .tracking-task-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .tracking-task-grid div {
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: white;
+        }
+
+        .tracking-task-grid span,
+        .tracking-accountability span {
+            display: block;
+            color: var(--muted);
+            font-size: 11px;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+
+        .tracking-task-grid strong {
+            color: var(--navy);
+            font-size: 13px;
+        }
+
+        .tracking-status-badge {
+            display: inline-block;
+            padding: 6px 10px;
+            border-radius: 999px;
+            background: #e8efff;
+            color: #315dad;
+            font-size: 12px;
+            font-weight: 800;
+        }
+
+        .tracking-status-badge.progress {
+            background: #fff4dc;
+            color: #9a6700;
+        }
+
+        .tracking-status-badge.completed {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .tracking-accountability {
+            border-left: 4px solid #dc2626;
+        }
+
         @media(max-width: 650px) {
             .navbar {
                 padding: 0 5%;
@@ -498,6 +577,13 @@
 
             .progress-section {
                 padding: 25px 12px 30px;
+            }
+            .tracking-task-card,
+            .tracking-accountability {
+                margin: 0 18px 20px;
+            }
+            .tracking-task-grid {
+                grid-template-columns: 1fr;
             }
 
             .progress-step strong {
@@ -605,12 +691,10 @@
                             {% endif %}
                         </strong>
                     </div>
-
                     <div class="detail-item">
                         <span>COMPLAINT CATEGORY</span>
                         <strong>{{ complaint['category'] }}</strong>
                     </div>
-
                     <div class="detail-item">
                         <span>LOCATION</span>
                         <strong>
@@ -620,6 +704,8 @@
                                 Hidden (Login as owner/admin)
                             {% endif %}
                         </strong>
+                        <span>AI CATEGORY</span>
+                        <strong>{{ complaint['ai_category'] or 'Not Classified' }}</strong>
                     </div>
 
                     <div class="detail-item">
@@ -627,7 +713,28 @@
                         <strong>{{ complaint['created_at'] }}</strong>
                     </div>
 
+                    <div class="detail-item">
+                        <span>REVIEW DEADLINE</span>
+                        <strong>{{ complaint['deadline_at'] or 'Not available' }}</strong>
+                    </div>
+
+                    <div class="detail-item">
+                        <span>PRIORITY</span>
+                        <strong>{{ complaint['priority'] or 'Low' }}{% if complaint['is_emergency'] %} - Emergency{% endif %}</strong>
+                    </div>
+
                 </div>
+
+                {% if complaint['escalation_required'] %}
+                <div class="tracking-accountability">
+                    <div class="tracking-card-header">
+                        <span class="tracking-card-icon" aria-hidden="true">!</span>
+                        Accountability &amp; Escalation
+                    </div>
+                    <span>Current Alert</span>
+                    <strong>Escalation has been requested for administrative review.</strong>
+                </div>
+                {% endif %}
 
                 <div class="description">
                     <span>COMPLAINT DESCRIPTION</span>
@@ -636,7 +743,38 @@
                     {% else %}
                         <p>🔒 Personal details, location, description, and evidence are hidden on the public tracking page. Please <a href="/citizen/login">login as the owner</a> or <a href="/admin/login">admin</a> to view full details.</p>
                     {% endif %}
+                {% if assigned_task %}
+                <div class="tracking-task-card">
+                    <div class="tracking-card-header">
+                        <span class="tracking-card-icon" aria-hidden="true">▣</span>
+                        Assigned Task
+                    </div>
+                    <div class="tracking-task-grid">
+                        <div>
+                            <span>RESPONSIBLE OFFICER</span>
+                            <strong>{{ assigned_task['officer_name'] }}</strong>
+                        </div>
+                        <div>
+                            <span>DEPARTMENT</span>
+                            <strong>{{ assigned_task['department'] }}</strong>
+                        </div>
+                        <div>
+                            <span>TASK DEADLINE</span>
+                            <strong>{{ assigned_task['task_deadline'] }}</strong>
+                        </div>
+                    </div>
+                    <div style="margin-top:12px">
+                        <span style="display:block;color:#718096;font-size:11px;font-weight:700;margin-bottom:6px">TASK STATUS</span>
+                        {% if assigned_task['status'] == 'Assigned' %}
+                        <span class="tracking-status-badge">Assigned</span>
+                        {% elif assigned_task['status'] == 'In Progress' %}
+                        <span class="tracking-status-badge progress">In Progress</span>
+                        {% elif assigned_task['status'] == 'Completed' %}
+                        <span class="tracking-status-badge completed">Completed</span>
+                        {% endif %}
+                    </div>
                 </div>
+                {% endif %}
 
                 <div class="progress-section">
                     <h3>Complaint Resolution Journey</h3>

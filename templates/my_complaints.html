@@ -48,7 +48,7 @@
         .btn-secondary { background: #e2e8f0; color: var(--navy); }
         .btn-ghost { background: #f8fafc; color: var(--navy); border: 1px solid var(--border); }
 
-        .wrap { max-width: 1140px; margin: 32px auto; padding: 0 20px; }
+        .wrap { max-width: 1260px; margin: 32px auto; padding: 0 20px; }
         .header {
             display: flex;
             justify-content: space-between;
@@ -102,7 +102,7 @@
         .search-input { min-width: 260px; flex: 1; max-width: 420px; }
 
         .table-wrap { overflow-x: auto; }
-        table { width: 100%; border-collapse: collapse; min-width: 860px; }
+        table { width: 100%; border-collapse: collapse; min-width: 1040px; }
         th, td {
             padding: 13px 12px;
             text-align: left;
@@ -149,6 +149,28 @@
             font-weight: 700;
         }
 
+        .accountability-pill, .task-status-pill {
+            display: inline-block;
+            padding: 4px 9px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 800;
+            margin-top: 4px;
+        }
+        .accountability-pill { background: #fee2e2; color: #b91c1c; }
+        .task-status-pill.assigned { background: #e8efff; color: #315dad; }
+        .task-status-pill.progress { background: #fff4dc; color: #9a6700; }
+        .task-status-pill.completed { background: #dcfce7; color: #166534; }
+        .citizen-assignment-card {
+            min-width: 210px;
+            padding: 10px 12px;
+            border: 1px solid #dde7e3;
+            border-radius: 10px;
+            background: #fbfdfc;
+        }
+        .citizen-assignment-card strong { color: #153b32; }
+        .citizen-assignment-card small { color: var(--muted); }
+
         .action-link {
             color: var(--teal);
             font-weight: 700;
@@ -171,8 +193,8 @@
     <header class="topbar">
         <a href="/" class="brand">CivicLens</a>
         <div class="nav-actions">
-            <a href="/citizen/dashboard" class="btn btn-secondary">← Dashboard</a>
-            <a href="/submit" class="btn btn-primary">+ Submit Complaint</a>
+            <a href="{{ url_for('citizen_dashboard') }}" class="btn btn-secondary">← Dashboard</a>
+            <a href="{{ url_for('submit_complaint') }}" class="btn btn-primary">+ Submit Complaint</a>
             <a href="/citizen/logout" class="btn btn-ghost">Logout</a>
         </div>
     </header>
@@ -181,7 +203,7 @@
         <div class="header">
             <div>
                 <h1>My Complaints</h1>
-                <p class="sub">Track every complaint linked to your account, view timelines, and rate resolved issues.</p>
+                <p class="sub">Track every complaint linked to your account, view timelines, officer assignments, and rate resolved issues.</p>
             </div>
         </div>
 
@@ -213,7 +235,7 @@
 
         <section class="panel">
             <div class="toolbar">
-                <input id="searchInput" class="search-input" type="search" placeholder="Search by ID, category, or location...">
+                <input id="searchInput" class="search-input" type="search" placeholder="Search by ID, category, location, or officer...">
                 <select id="statusFilter" class="filter-select" aria-label="Filter by status">
                     <option value="">All Statuses</option>
                     <option value="Submitted">Submitted</option>
@@ -232,6 +254,9 @@
                                 <th>Location</th>
                                 <th>Priority</th>
                                 <th>Status</th>
+                                <th>Accountability</th>
+                                <th>Common Issue</th>
+                                <th>Officer / Task</th>
                                 <th>Submitted</th>
                                 <th>Action</th>
                             </tr>
@@ -239,7 +264,8 @@
                         <tbody>
                             {% for c in complaints %}
                                 {% set p = (c['priority'] or 'Unknown') %}
-                                <tr data-status="{{ c['status'] }}" data-search="{{ (c['complaint_id'] ~ ' ' ~ (c['ai_category'] or c['category']) ~ ' ' ~ c['location'])|lower }}">
+                                {% set officer_txt = c['officer_name'] or '' %}
+                                <tr data-status="{{ c['status'] }}" data-search="{{ (c['complaint_id'] ~ ' ' ~ (c['ai_category'] or c['category']) ~ ' ' ~ c['location'] ~ ' ' ~ officer_txt)|lower }}">
                                     <td>
                                         <a class="cid-link" href="/progress/{{ c['complaint_id'] }}">{{ c['complaint_id'] }}</a>
                                         {% if c['duplicate_of'] %}
@@ -263,6 +289,37 @@
                                             {{ c['status'] }}
                                         </span>
                                     </td>
+                                    <td>
+                                        {% if c['is_emergency'] %}<div class="dup-tag">Emergency</div>{% endif %}
+                                        {% if c['deadline_at'] %}<div class="sub" style="font-size:12px;">Deadline: {{ c['deadline_at'] }}</div>{% endif %}
+                                        {% if c['escalation_required'] %}
+                                            <span class="accountability-pill">Escalation Requested</span>
+                                        {% endif %}
+                                        {% if not c['is_emergency'] and not c['deadline_at'] and not c['escalation_required'] %}
+                                            <span class="sub" style="font-size:12px;">—</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if c['common_issue_id'] %}Issue #{{ c['common_issue_id'] }}{% else %}Individual{% endif %}
+                                    </td>
+                                    <td>
+                                        {% if c['officer_name'] %}
+                                            <div class="citizen-assignment-card">
+                                                <strong>{{ c['officer_name'] }}</strong><br>
+                                                <small>{{ c['department'] }}</small><br>
+                                                {% if c['task_status'] == 'Assigned' %}
+                                                    <span class="task-status-pill assigned">Assigned</span>
+                                                {% elif c['task_status'] == 'In Progress' %}
+                                                    <span class="task-status-pill progress">In Progress</span>
+                                                {% elif c['task_status'] == 'Completed' %}
+                                                    <span class="task-status-pill completed">Completed</span>
+                                                {% endif %}
+                                                <small style="display:block;margin-top:6px;">◷ {{ c['task_deadline'] }}</small>
+                                            </div>
+                                        {% else %}
+                                            <span class="sub" style="font-size:12px;">Not assigned</span>
+                                        {% endif %}
+                                    </td>
                                     <td>{{ c['created_at'] }}</td>
                                     <td>
                                         <a class="action-link" href="/progress/{{ c['complaint_id'] }}">
@@ -277,7 +334,7 @@
             {% else %}
                 <div class="empty">
                     <p style="margin:0 0 12px;">You haven't submitted any complaints under this account yet.</p>
-                    <a href="/submit" class="btn btn-primary">Submit Your First Complaint</a>
+                    <a href="{{ url_for('submit_complaint') }}" class="btn btn-primary">Submit Your First Complaint</a>
                 </div>
             {% endif %}
         </section>

@@ -196,9 +196,280 @@ th {
     cursor: pointer;
 }
 
+.alert-badge, .common-badge, .long-badge, .escalate-badge {
+    display: inline-block;
+    padding: 5px 9px;
+    border-radius: 14px;
+    font-size: 12px;
+    font-weight: bold;
+}
+.alert-badge { background:#fee2e2; color:#b91c1c; }
+.common-badge { background:#ede9fe; color:#6d28d9; }
+.long-badge { background:#ffedd5; color:#c2410c; }
+.escalate-badge { background:#fee2e2; color:#991b1b; }
+.enhancement-panel { margin: 25px 0; }
+.filters { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+.filters a { padding:8px 12px; border-radius:6px; background:#eef5f2; color:#176b55; text-decoration:none; }
+.filters a.active { background:#176b55; color:white; }
+.issue-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px; }
+.issue-card { border:1px solid #e5e7eb; border-radius:10px; padding:15px; background:#fafafa; }
+.deadline-form { display:grid; grid-template-columns:repeat(3,minmax(180px,1fr)); gap:10px; }
+.deadline-form label { display:block; font-size:13px; }
+.deadline-form input { width:100%; padding:7px; margin-top:5px; }
+
+.govtech-section {
+    border: 1px solid #e5ede9;
+    box-shadow: 0 10px 28px rgba(15, 61, 50, 0.07);
+}
+
+.govtech-section h2,
+.accountability-panel h3,
+.assignment-card h3 {
+    color: #153b32;
+}
+
+.deadline-form {
+    grid-template-columns: repeat(3, minmax(180px, 1fr));
+    gap: 14px;
+}
+
+.deadline-form > div {
+    background: #f8fbfa;
+    border: 1px solid #dfe9e5;
+    border-radius: 12px;
+    padding: 14px;
+}
+
+.deadline-form strong {
+    display: block;
+    margin-bottom: 10px;
+    color: #176b55;
+}
+
+.deadline-form label {
+    color: #64748b;
+    font-weight: 700;
+    margin-top: 9px;
+}
+
+.deadline-form input {
+    height: 38px;
+    margin-top: 6px;
+    border: 1px solid #ccd9d4;
+    border-radius: 8px;
+    background: white;
+}
+
+.govtech-save {
+    border: 0;
+    border-radius: 9px;
+    background: #176b55;
+    color: white;
+    font-weight: 800;
+}
+
+.accountability-panel,
+.assignment-card,
+.escalation-card {
+    min-width: 250px;
+    border: 1px solid #dde7e3;
+    border-radius: 14px;
+    background: #ffffff;
+    box-shadow: 0 8px 22px rgba(15, 61, 50, 0.08);
+    padding: 14px;
+}
+
+.accountability-header,
+.assignment-header,
+.escalation-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    color: #153b32;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.section-icon {
+    display: inline-grid;
+    width: 28px;
+    height: 28px;
+    place-items: center;
+    border-radius: 8px;
+    background: #e8f4ef;
+    font-size: 14px;
+}
+
+.accountability-timeline {
+    position: relative;
+    padding-left: 14px;
+}
+
+.accountability-timeline::before {
+    content: "";
+    position: absolute;
+    left: 4px;
+    top: 8px;
+    bottom: 8px;
+    width: 2px;
+    background: #cbd9d4;
+}
+
+.timeline-item {
+    position: relative;
+    padding: 5px 0 7px 10px;
+    color: #64748b;
+    font-size: 12px;
+}
+
+.timeline-item::before {
+    content: "";
+    position: absolute;
+    left: -13px;
+    top: 10px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 2px solid white;
+    background: #176b55;
+    box-shadow: 0 0 0 2px #b7cdc5;
+}
+
+.timeline-item.warning::before {
+    background: #ea580c;
+    box-shadow: 0 0 0 2px #fed7aa;
+}
+
+.timeline-item.danger::before {
+    background: #dc2626;
+    box-shadow: 0 0 0 2px #fecaca;
+}
+
+.assignment-officer {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.officer-avatar {
+    display: inline-grid;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    place-items: center;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #176b55, #38a382);
+    color: white;
+    font-size: 13px;
+    font-weight: 900;
+}
+
+.assignment-officer strong {
+    display: block;
+    color: #153b32;
+}
+
+.assignment-officer small,
+.task-deadline,
+.task-description-preview {
+    color: #64748b;
+    font-size: 12px;
+}
+
+.task-deadline {
+    display: block;
+    margin: 8px 0;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: #f7faf9;
+}
+
+.task-description-preview {
+    display: block;
+    margin: 8px 0;
+    line-height: 1.45;
+}
+
+.task-status-badge {
+    display: inline-block;
+    margin: 5px 4px 5px 0;
+    padding: 5px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.task-status-assigned { background:#e8efff; color:#315dad; }
+.task-status-progress { background:#fff4dc; color:#9a6700; }
+.task-status-completed { background:#dcfce7; color:#166534; }
+
+.assignment-form,
+.escalation-form {
+    display: grid;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.assignment-form select,
+.assignment-form textarea,
+.assignment-form input,
+.escalation-form input {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid #ccd9d4;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #334155;
+    font: inherit;
+    font-size: 12px;
+}
+
+.assignment-form select,
+.assignment-form input,
+.escalation-form input {
+    height: 38px;
+    padding: 8px 10px;
+}
+
+.assignment-form textarea {
+    min-height: 58px;
+    padding: 8px 10px;
+    resize: vertical;
+}
+
+.assignment-form select:focus,
+.assignment-form textarea:focus,
+.assignment-form input:focus,
+.escalation-form input:focus {
+    outline: none;
+    border-color: #176b55;
+    box-shadow: 0 0 0 3px rgba(23, 107, 85, 0.10);
+}
+
+.assignment-form button,
+.escalation-form button {
+    min-height: 38px;
+    border: 0;
+    border-radius: 8px;
+    background: #176b55;
+    color: white;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.escalation-form button {
+    background: #b42318;
+}
+
 @media(max-width:600px) {
     .dashboard { padding: 12px; }
     #bangladeshMap { height: 430px; }
+    .deadline-form { grid-template-columns: 1fr; }
+    .assignment-card,
+    .accountability-panel { min-width: 220px; }
 }
 </style>
 </head>
@@ -218,6 +489,7 @@ th {
 
         <a href="{{ url_for('insights') }}" class="audit-btn">Insights</a>
         <a href="{{ url_for('audit_logs') }}" class="audit-btn">Audit Trail</a>
+        <a href="{{ url_for('officer_dashboard') }}" class="audit-btn">Officer Portal</a>
         <a href="{{ url_for('admin_logout') }}" class="logout-btn">Logout</a>
     </div>
 </nav>
@@ -245,6 +517,76 @@ th {
         <h2>{{ resolved }}</h2>
     </div>
 
+    <div class="stat-card">
+        <h3>Emergency Complaints</h3>
+        <h2>{{ emergency_count }}</h2>
+    </div>
+
+    <div class="stat-card">
+        <h3>Long-Pending Complaints</h3>
+        <h2>{{ long_pending_count }}</h2>
+    </div>
+
+    <div class="stat-card">
+        <h3>Escalation Required</h3>
+        <h2>{{ escalated_count }}</h2>
+    </div>
+
+    <div class="stat-card">
+        <h3>Overdue Assigned Tasks</h3>
+        <h2>{{ overdue_task_count }}</h2>
+    </div>
+
+</section>
+
+<section class="table-container enhancement-panel">
+    <h2>Complaint Filters</h2>
+    <div class="filters">
+        <a class="{% if not active_filter %}active{% endif %}" href="{{ url_for('admin_dashboard') }}">All</a>
+        <a class="{% if active_filter == 'emergency' %}active{% endif %}" href="{{ url_for('admin_dashboard', filter='emergency') }}">Emergency</a>
+        <a class="{% if active_filter == 'long-pending' %}active{% endif %}" href="{{ url_for('admin_dashboard', filter='long-pending') }}">Long Pending</a>
+        <a class="{% if active_filter == 'escalated' %}active{% endif %}" href="{{ url_for('admin_dashboard', filter='escalated') }}">Escalated</a>
+        <a href="{{ url_for('admin_dashboard', sort='oldest') }}">Oldest First</a>
+        <a class="{% if active_filter == 'overdue-task' %}active{% endif %}" href="{{ url_for('admin_dashboard', filter='overdue-task') }}">Overdue Tasks</a>
+    </div>
+</section>
+
+<section class="table-container enhancement-panel">
+    <h2>Common Issues</h2>
+    <div class="issue-grid">
+    {% for issue in common_issues %}
+        <div class="issue-card">
+            <strong>{{ issue['title'] }}</strong>
+            <p>{{ issue['location'] }} • {{ issue['member_count_live'] }} complaints</p>
+            <p>Status: {{ issue['status'] }}</p>
+            {% if not issue['confirmed'] %}
+            <form action="{{ url_for('confirm_common_issue', issue_id=issue['id']) }}" method="POST">
+                <button type="submit">Confirm Common Issue</button>
+            </form>
+            {% endif %}
+        </div>
+    {% else %}
+        <p>No common issues detected yet.</p>
+    {% endfor %}
+    </div>
+</section>
+
+<section class="table-container enhancement-panel govtech-section">
+    <h2><span aria-hidden="true">◷</span> Deadline &amp; Escalation Rules</h2>
+    <form class="deadline-form" action="{{ url_for('update_deadline_rules') }}" method="POST">
+        {% for rule in deadline_rules %}
+        <div>
+            <strong>{{ rule['priority'] }} Priority</strong>
+            <label>Deadline (hours)
+                <input type="number" min="1" name="{{ rule['priority'].lower() }}_deadline" value="{{ rule['deadline_hours'] }}" required>
+            </label>
+            <label>Escalation (hours)
+                <input type="number" min="1" name="{{ rule['priority'].lower() }}_escalation" value="{{ rule['escalation_hours'] }}" required>
+            </label>
+        </div>
+        {% endfor %}
+        <button type="submit" class="govtech-save" style="align-self:end;padding:10px">Save Rules</button>
+    </form>
 </section>
 
 <section>
@@ -316,6 +658,10 @@ th {
     <th>User Category</th>
     <th>AI Detected Category</th>
     <th>AI Priority</th>
+    <th>Emergency</th>
+    <th>Accountability</th>
+    <th>Common Issue</th>
+    <th>Responsible Officer / Task</th>
     <th>Duplicate Alert</th>
     <th>Location</th>
     <th>Status</th>
@@ -349,6 +695,112 @@ th {
         {% else %}priority-unknown{% endif %}">
             {{ priority }}
         </span>
+    </td>
+
+    <td>
+        {% if complaint['is_emergency'] %}
+            <span class="alert-badge">EMERGENCY</span>
+        {% else %}
+            <span>Standard</span>
+        {% endif %}
+    </td>
+
+    <td>
+        <div class="accountability-panel">
+            <div class="accountability-header">
+                <span class="section-icon" aria-hidden="true">◎</span>
+                Accountability
+            </div>
+            <div class="accountability-timeline">
+                <div class="timeline-item">Review deadline
+                    {% if complaint['deadline_at'] %}
+                        <strong>{{ complaint['deadline_at'] }}</strong>
+                    {% else %}
+                        <strong>Not set</strong>
+                    {% endif %}
+                </div>
+                {% if complaint['id'] in long_pending_ids %}
+                <div class="timeline-item warning"><strong>Long Pending</strong></div>
+                {% endif %}
+                {% if complaint['escalation_required'] %}
+                <div class="timeline-item danger"><strong>Escalation Required</strong></div>
+                {% else %}
+                <div class="timeline-item"><strong>Within escalation threshold</strong></div>
+                {% endif %}
+            </div>
+
+            <form class="escalation-form" action="{{ url_for('escalate_complaint', complaint_id=complaint['id']) }}" method="POST">
+                <label style="font-size:11px;color:#64748b;font-weight:800">Higher Authority</label>
+                <input type="text" name="authority" placeholder="Authority name or department" required>
+                <button type="submit">{% if complaint['escalation_required'] %}Escalate Again{% else %}Escalate Complaint{% endif %}</button>
+            </form>
+        </div>
+    </td>
+
+    <td>
+        {% if complaint['common_issue_id'] %}
+            <span class="common-badge">Issue #{{ complaint['common_issue_id'] }}</span>
+        {% else %}
+            <span>Individual</span>
+        {% endif %}
+    </td>
+
+    <td>
+        {% set task = tasks_by_complaint.get(complaint['complaint_id']) %}
+        <div class="assignment-card">
+            <div class="assignment-header">
+                <span class="section-icon" aria-hidden="true">▣</span>
+                Task Assignment
+            </div>
+
+            {% if task %}
+            <div class="assignment-officer">
+                <span class="officer-avatar">
+                    {{ task['officer_name'][:1] }}
+                </span>
+                <div>
+                    <strong>{{ task['officer_name'] }}</strong>
+                    <small>{{ task['department'] }}</small>
+                </div>
+            </div>
+
+            {% if task['status'] == 'Assigned' %}
+                <span class="task-status-badge task-status-assigned">Assigned</span>
+            {% elif task['status'] == 'In Progress' %}
+                <span class="task-status-badge task-status-progress">In Progress</span>
+            {% elif task['status'] == 'Completed' %}
+                <span class="task-status-badge task-status-completed">Completed</span>
+            {% endif %}
+
+            {% if complaint['complaint_id'] in overdue_task_ids %}
+                <span class="task-status-badge" style="background:#fee2e2;color:#b91c1c">Overdue</span>
+            {% endif %}
+            <span class="task-description-preview">{{ task['task_description'] }}</span>
+            <span class="task-deadline">◷ Deadline: {{ task['task_deadline'] }}</span>
+            {% else %}
+            <span class="task-status-badge task-status-assigned">Unassigned</span>
+            {% endif %}
+
+            <form class="assignment-form" action="{{ url_for('assign_complaint', complaint_id=complaint['id']) }}" method="POST">
+                <label style="font-size:11px;color:#64748b;font-weight:800">Assigned Officer / Department</label>
+                <select name="officer_id" required>
+                    <option value="">Select officer</option>
+                    {% for officer in officers %}
+                    <option value="{{ officer['id'] }}"
+                        {% if task and task['officer_id'] == officer['id'] %}selected{% endif %}>
+                        {{ officer['full_name'] }} - {{ officer['department'] }}
+                    </option>
+                    {% endfor %}
+                </select>
+                <label style="font-size:11px;color:#64748b;font-weight:800">Task Description</label>
+                <textarea name="task_description" rows="2" maxlength="2000" required
+                    placeholder="Describe the assigned work">{% if task %}{{ task['task_description'] }}{% endif %}</textarea>
+                <label style="font-size:11px;color:#64748b;font-weight:800">Task Deadline</label>
+                <input type="datetime-local" name="task_deadline" required
+                    value="{% if task %}{{ task['task_deadline'] }}{% endif %}">
+                <button type="submit">{% if task %}↻ Reassign Task{% else %}+ Assign Task{% endif %}</button>
+            </form>
+        </div>
     </td>
 
     <td>
@@ -402,7 +854,7 @@ th {
 
 {% else %}
 <tr>
-    <td colspan="10">No complaints found.</td>
+    <td colspan="14">No complaints found.</td>
 </tr>
 {% endfor %}
 
