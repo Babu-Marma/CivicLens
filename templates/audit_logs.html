@@ -1,0 +1,94 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audit Trail | CivicLens</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+    <style>
+        .audit-container {
+            max-width: 1100px;
+            margin: 50px auto;
+            padding: 25px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 3px 20px rgba(0,0,0,0.06);
+            overflow-x: auto;
+        }
+
+        .audit-container h1 {
+            color: #087f5b;
+            margin-bottom: 20px;
+        }
+
+        .audit-table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 750px;
+        }
+
+        .audit-table th,
+        .audit-table td {
+            padding: 13px;
+            border-bottom: 1px solid #e5e7eb;
+            text-align: left;
+        }
+
+        .audit-table th {
+            background: #eaf7f1;
+            color: #087f5b;
+        }
+
+        .back-link {
+            display: inline-block;
+            margin-top: 20px;
+            color: #087f5b;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="audit-container">
+
+    <h1>CivicLens Audit Trail</h1>
+    <p>Admin activity and complaint status change history.</p>
+
+    <table class="audit-table">
+        <thead>
+            <tr>
+                <th>Complaint ID</th>
+                <th>Admin</th>
+                <th>Previous Status</th>
+                <th>New Status</th>
+                <th>Date & Time</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for log in logs %}
+            <tr>
+                <td>{{ log.complaint_id }}</td>
+                <td>{{ log.admin_username }}</td>
+                <td>{{ log.old_status }}</td>
+                <td>{{ log.new_status }}</td>
+                <td>{{ log.changed_at }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="5">No audit records available yet.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <a href="{{ url_for('admin_dashboard') }}" class="back-link">
+        Back to Admin Dashboard
+    </a>
+
+</div>
+
+</body>
+</html>

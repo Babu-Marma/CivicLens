@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -16,7 +17,6 @@
             padding: 20px;
         }
 
-        /* Admin Navigation */
         .navbar {
             display: flex;
             justify-content: space-between;
@@ -37,6 +37,19 @@
             font-weight: bold;
         }
 
+        .audit-btn {
+            background: #176b55;
+            color: white !important;
+            padding: 9px 16px;
+            border-radius: 6px;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        .audit-btn:hover {
+            background: #10503f;
+        }
+
         .logout-btn {
             background: #dc2626;
             color: white !important;
@@ -50,7 +63,6 @@
             background: #b91c1c;
         }
 
-        /* Statistics */
         .stats {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -71,7 +83,6 @@
             color: #176b55;
         }
 
-        /* Analytics Charts */
         .analytics-section {
             margin: 35px 0;
         }
@@ -106,7 +117,6 @@
             height: 280px;
         }
 
-        /* Complaints Table */
         .table-container {
             overflow-x: auto;
             background: white;
@@ -147,7 +157,6 @@
             font-weight: bold;
         }
 
-        /* Priority */
         .priority {
             display: inline-block;
             padding: 6px 12px;
@@ -176,7 +185,6 @@
             color: #374151;
         }
 
-        /* Duplicate Alert */
         .duplicate-alert {
             display: inline-block;
             background: #fff1f2;
@@ -201,7 +209,6 @@
             margin-top: 4px;
         }
 
-        /* Status Update */
         .status-form {
             display: flex;
             gap: 8px;
@@ -258,6 +265,11 @@
                     Welcome, {{ session.get('admin_username', 'Admin') }}
                 </span>
 
+                <!-- Audit Trail Link -->
+                <a href="{{ url_for('audit_logs') }}" class="audit-btn">
+                    Audit Trail
+                </a>
+
                 <a href="{{ url_for('admin_logout') }}" class="logout-btn">
                     Logout
                 </a>
@@ -300,30 +312,22 @@
 
             <div class="charts-grid">
 
-                <!-- Category Chart -->
                 <div class="chart-card">
                     <h3>Category-wise Complaints</h3>
-
                     <div class="chart-wrapper">
                         <canvas id="categoryChart"></canvas>
                     </div>
                 </div>
 
-
-                <!-- Priority Chart -->
                 <div class="chart-card">
                     <h3>Priority Distribution</h3>
-
                     <div class="chart-wrapper">
                         <canvas id="priorityChart"></canvas>
                     </div>
                 </div>
 
-
-                <!-- Location Chart -->
                 <div class="chart-card">
                     <h3>Location-wise Complaints</h3>
-
                     <div class="chart-wrapper">
                         <canvas id="locationChart"></canvas>
                     </div>
@@ -389,7 +393,6 @@
                             </span>
                         </td>
 
-
                         <!-- Duplicate Detection -->
                         <td>
 
@@ -418,13 +421,11 @@
 
                         </td>
 
-
                         <td>{{ complaint['location'] }}</td>
 
                         <td class="status">
                             {{ complaint['status'] }}
                         </td>
-
 
                         <!-- Update Status -->
                         <td>
@@ -482,7 +483,6 @@
     <!-- Analytics Chart JavaScript -->
     <script>
 
-        // Category Analytics Data
         const categoryLabels = [
             {% for item in category_stats %}
                 {{ item['category'] | tojson }}{% if not loop.last %},{% endif %}
@@ -496,7 +496,6 @@
         ];
 
 
-        // Priority Analytics Data
         const priorityLabels = [
             {% for item in priority_stats %}
                 {{ item['priority'] | tojson }}{% if not loop.last %},{% endif %}
@@ -510,7 +509,6 @@
         ];
 
 
-        // Location Analytics Data
         const locationLabels = [
             {% for item in location_stats %}
                 {{ item['location'] | tojson }}{% if not loop.last %},{% endif %}
@@ -647,4 +645,3 @@
 
 </body>
 </html>
-```

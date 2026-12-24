@@ -151,6 +151,19 @@ def init_db():
         )
     """)
 
+    # Admin Audit Trail Table
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS audit_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            complaint_id TEXT NOT NULL,
+            admin_id INTEGER,
+            admin_username TEXT,
+            old_status TEXT,
+            new_status TEXT,
+            changed_at TEXT
+        )
+    """)
+
     # Create Default Admin Only If No Admin Exists
     admin_count = conn.execute(
         "SELECT COUNT(*) FROM admins"
@@ -790,7 +803,7 @@ def admin_dashboard():
 
 
 # ==========================================
-# UPDATE COMPLAINT STATUS
+# UPDATE COMPLAINT STATUS + AUDIT LOG
 # ==========================================
 
 @app.route(
@@ -813,15 +826,81 @@ def update_status(complaint_id):
 
     conn = get_db_connection()
 
-    conn.execute(
-        "UPDATE complaints SET status = ? WHERE id = ?",
-        (new_status, complaint_id)
-    )
+    # Find Existing Complaint
+    complaint = conn.execute("""
+        SELECT complaint_id, status
+        FROM complaints
+        WHERE id = ?
+    """, (complaint_id,)).fetchone()
+
+    if complaint is None:
+        conn.close()
+        return "Complaint not found!", 404
+
+    old_status = complaint["status"]
+
+    # Update Complaint Status
+    conn.execute("""
+        UPDATE complaints
+        SET status = ?
+        WHERE id = ?
+    """, (new_status, complaint_id))
+
+    # Record Status Change in Audit Trail
+    if old_status != new_status:
+
+        conn.execute("""
+            INSERT INTO audit_logs (
+                complaint_id,
+                admin_id,
+                admin_username,
+                old_status,
+                new_status,
+                changed_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (
+            complaint["complaint_id"],
+            session.get("admin_id"),
+            session.get("admin_username"),
+            old_status,
+            new_status,
+            datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        ))
 
     conn.commit()
     conn.close()
 
+    flash(
+        "Complaint status updated successfully.",
+        "success"
+    )
+
     return redirect(url_for("admin_dashboard"))
+
+
+# ==========================================
+# ADMIN AUDIT TRAIL
+# ==========================================
+
+@app.route("/admin/audit-logs")
+@login_required
+def audit_logs():
+
+    conn = get_db_connection()
+
+    logs = conn.execute("""
+        SELECT *
+        FROM audit_logs
+        ORDER BY id DESC
+    """).fetchall()
+
+    conn.close()
+
+    return render_template(
+        "audit_logs.html",
+        logs=logs
+    )
 
 
 # ==========================================
