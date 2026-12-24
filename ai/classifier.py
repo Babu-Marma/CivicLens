@@ -23,6 +23,9 @@ def classify_complaint(description):
 def assess_priority(description):
     text = description.lower()
 
+    if detect_emergency(description):
+        return "High"
+
     high_keywords = [
         "emergency", "urgent", "danger", "severe",
         "critical", "death", "accident", "fire",
@@ -45,3 +48,28 @@ def assess_priority(description):
             return "Medium"
 
     return "Low"
+
+
+def detect_emergency(description):
+    """Detect high-confidence public safety emergencies in English and Bangla."""
+    text = (description or "").lower()
+    wire_terms = ("wire", "electrical wire", "electric wire")
+    wire_dangers = ("fell", "fallen", "hanging", "caught fire", "fire", "live", "sparking")
+    if any(term in text for term in wire_terms) and any(danger in text for danger in wire_dangers):
+        return True
+    emergency_keywords = [
+        "fallen electric wire", "fallen electrical wire",
+        "live wire", "live electrical wire", "electric wire hanging",
+        "wire caught fire", "electrical fire", "electrocution",
+        "gas leak", "gas leakage", "explosion",
+        "road collapse", "bridge collapse", "building collapse",
+        "dangerous collapse", "major road damage",
+        "live current", "people in danger",
+        "বিদ্যুৎ তার কাটা", "বিদ্যুৎ লাইনে আগুন", "লাইভ ওয়্যার",
+        "ঝুলন্ত বিদ্যুৎ", "ঝুলন্ত বিদ্যুত", "বিদ্যুতের লাইন",
+        "গ্যাস লিক", "গ্যাসের লিক", "বিস্ফোরণ",
+        "রাস্তা ধসে", "সড়ক ধসে", "পুল ধস", "বৃদ্ধ ভবন ধস",
+        "জীবন ঝুঁকি", "জীবনহানি", "দুর্ঘটনা"
+    ]
+
+    return any(keyword in text for keyword in emergency_keywords)

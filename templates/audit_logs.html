@@ -46,6 +46,23 @@
             margin-top: 20px;
             color: #087f5b;
         }
+        .task-history-heading {
+            margin-top:35px;
+            color:#153b32;
+        }
+        .task-history-table {
+            border:1px solid #dde7e3;
+            border-radius:12px;
+            overflow:hidden;
+            box-shadow:0 8px 22px rgba(15,61,50,.06);
+        }
+        .task-history-table th {
+            background:#176b55;
+            color:white;
+        }
+        .task-history-table td {
+            background:#fbfdfc;
+        }
     </style>
 </head>
 
@@ -80,6 +97,58 @@
             <tr>
                 <td colspan="5">No audit records available yet.</td>
             </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <h2 class="task-history-heading"><span aria-hidden="true">▣</span> Task Assignment History</h2>
+    <table class="audit-table task-history-table">
+        <thead>
+            <tr>
+                <th>Complaint ID</th>
+                <th>Action</th>
+                <th>Details</th>
+                <th>Actor</th>
+                <th>Date &amp; Time</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for task in task_history %}
+            <tr>
+                <td>{{ task.complaint_id }}</td>
+                <td>{{ task.action_type }}</td>
+                <td>{{ task.details }}</td>
+                <td>{{ task.actor_name or 'System' }}</td>
+                <td>{{ task.created_at }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5">No task assignment history available yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <h2 style="margin-top:35px">Complaint Action History</h2>
+    <table class="audit-table">
+        <thead>
+            <tr>
+                <th>Complaint ID</th>
+                <th>Action</th>
+                <th>Details</th>
+                <th>Actor</th>
+                <th>Date &amp; Time</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for action in actions %}
+            <tr>
+                <td>{{ action.complaint_id }}</td>
+                <td>{{ action.action_type }}</td>
+                <td>{{ action.details }}</td>
+                <td>{{ action.actor_name or 'System' }}</td>
+                <td>{{ action.created_at }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5">No complaint actions recorded yet.</td></tr>
             {% endfor %}
         </tbody>
     </table>

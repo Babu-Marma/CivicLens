@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Officer Login | CivicLens</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        body { min-height:100vh; background:linear-gradient(135deg,#eef6f2,#f8faf9); }
+        .form-container {
+            max-width:420px; margin:8vh auto; padding:32px;
+            border:1px solid #dde7e3; border-radius:18px;
+            background:white; box-shadow:0 16px 40px rgba(15,61,50,.10);
+        }
+        .form-container h1 { color:#176b55; text-align:center; }
+        .form-container h2 { color:#153b32; text-align:center; }
+        .form-container form { display:grid; gap:12px; margin-top:22px; }
+        .form-container label { color:#64748b; font-size:13px; font-weight:800; }
+        .form-container input {
+            width:100%; box-sizing:border-box; height:44px;
+            border:1px solid #ccd9d4; border-radius:9px; padding:10px 12px;
+        }
+        .form-container input:focus {
+            outline:none; border-color:#176b55;
+            box-shadow:0 0 0 3px rgba(23,107,85,.10);
+        }
+        .form-container button {
+            height:44px; border:0; border-radius:9px;
+            background:#176b55; color:white; font-weight:800;
+        }
+    </style>
+</head>
+<body>
+    <main class="form-container">
+        <h1>CivicLens</h1>
+        <h2>Assigned Officer Login</h2>
+        {% if error %}
+            <p style="color:#b91c1c">{{ error }}</p>
+        {% endif %}
+        <form method="POST" action="{{ url_for('officer_login') }}">
+            <label>Officer Username</label>
+            <input type="text" name="username" required autocomplete="username">
+            <label>Password</label>
+            <input type="password" name="password" required autocomplete="current-password">
+            <button type="submit">Login</button>
+        </form>
+        <p><a href="/">Back to Home</a></p>
+    </main>
+</body>
+</html>
