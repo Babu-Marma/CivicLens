@@ -8,39 +8,51 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-    <div class="container">
-        <h1>CivicLens</h1>
-        <h2>Citizen Dashboard</h2>
 
-        <h3>Welcome, {{ session.get('citizen_name', 'Citizen') }}!</h3>
+    <div class="dashboard-container">
+
+        <div class="dashboard-header">
+            <h1>CivicLens</h1>
+            <h2>Citizen Dashboard</h2>
+            <h3>Welcome, {{ session.get('citizen_name', 'Citizen') }}!</h3>
+        </div>
 
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% for category, message in messages %}
-                <p>{{ message }}</p>
+                <p class="dashboard-message">{{ message }}</p>
             {% endfor %}
         {% endwith %}
 
-        <div>
-            <h3>Total Complaints: {{ total_complaints }}</h3>
-            <h3>Pending Complaints: {{ pending_complaints }}</h3>
-            <h3>Resolved Complaints: {{ resolved_complaints }}</h3>
+        <div class="stats-grid">
+
+            <div class="stat-card">
+                <h3>Total Complaints</h3>
+                <p>{{ total }}</p>
+            </div>
+
+            <div class="stat-card">
+                <h3>Pending Complaints</h3>
+                <p>{{ pending }}</p>
+            </div>
+
+            <div class="stat-card">
+                <h3>Resolved Complaints</h3>
+                <p>{{ resolved }}</p>
+            </div>
+
         </div>
 
-        <hr>
+        <div class="quick-actions">
+            <h2>Quick Actions</h2>
 
-        <h3>Quick Actions</h3>
+            <div class="action-links">
+                <a href="{{ url_for('submit_complaint') }}">Submit a Complaint</a>
+                <a href="{{ url_for('my_complaints') }}">My Complaints</a>
+                <a href="{{ url_for('citizen_logout') }}">Logout</a>
+            </div>
+        </div>
 
-        <p>
-            <a href="{{ url_for('submit_complaint') }}">Submit a Complaint</a>
-        </p>
-
-        <p>
-            <a href="{{ url_for('citizen_my_complaints') }}">My Complaints</a>
-        </p>
-
-        <p>
-            <a href="{{ url_for('citizen_logout') }}">Logout</a>
-        </p>
     </div>
+
 </body>
 </html>
