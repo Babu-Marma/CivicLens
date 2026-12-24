@@ -1,6 +1,8 @@
 
 from flask import Flask, render_template, request, redirect, url_for
 from werkzeug.utils import secure_filename
+from ai.classifier import classify_complaint
+
 import os
 import sqlite3
 import uuid
@@ -17,12 +19,14 @@ os.makedirs("database", exist_ok=True)
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
 
 
+# Database Connection
 def get_db_connection():
     conn = sqlite3.connect(DATABASE)
     conn.row_factory = sqlite3.Row
     return conn
 
 
+# Initialize Database
 def init_db():
     conn = get_db_connection()
 
@@ -36,37 +40,66 @@ def init_db():
             description TEXT NOT NULL,
             evidence TEXT,
             status TEXT DEFAULT 'Submitted',
-            created_at TEXT
+            created_at TEXT,
+            ai_category TEXT
         )
     """)
+
+    # Add ai_category to existing database if missing
+    columns = [
+        row["name"]
+        for row in conn.execute(
+            "PRAGMA table_info(complaints)"
+        ).fetchall()
+    ]
+
+    if "ai_category" not in columns:
+        conn.execute(
+            "ALTER TABLE complaints ADD COLUMN ai_category TEXT"
+        )
 
     conn.commit()
     conn.close()
 
 
+# Home Page
 @app.route("/")
 def home():
     return render_template("index.html")
 
 
+# Submit Complaint
 @app.route("/submit", methods=["GET", "POST"])
 def submit_complaint():
 
     if request.method == "POST":
+
         name = request.form.get("name")
         category = request.form.get("category")
         location = request.form.get("location")
         description = request.form.get("description")
 
+        if not all([name, category, location, description]):
+            return "Please fill in all required fields!", 400
+
+        # AI Complaint Classification
+        ai_category = classify_complaint(description)
+
+        # Evidence Upload
         evidence = request.files.get("evidence")
         filename = None
 
         if evidence and evidence.filename:
+
             original_name = secure_filename(evidence.filename)
             extension = os.path.splitext(original_name)[1].lower()
 
-            if extension not in [".jpg", ".jpeg", ".png", ".webp"]:
-                return "Invalid image format!"
+            allowed_extensions = [
+                ".jpg", ".jpeg", ".png", ".webp"
+            ]
+
+            if extension not in allowed_extensions:
+                return "Invalid image format!", 400
 
             filename = str(uuid.uuid4()) + extension
 
@@ -74,19 +107,29 @@ def submit_complaint():
                 os.path.join(app.config["UPLOAD_FOLDER"], filename)
             )
 
+        # Generate Complaint ID
         complaint_id = "CL-" + uuid.uuid4().hex[:8].upper()
 
         conn = get_db_connection()
 
         conn.execute("""
             INSERT INTO complaints
-            (complaint_id, name, category, location,
-             description, evidence, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            (
+                complaint_id,
+                name,
+                category,
+                ai_category,
+                location,
+                description,
+                evidence,
+                created_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             complaint_id,
             name,
             category,
+            ai_category,
             location,
             description,
             filename,
@@ -96,11 +139,16 @@ def submit_complaint():
         conn.commit()
         conn.close()
 
-        return f"Complaint submitted successfully! Your ID: {complaint_id}"
+        return (
+            f"Complaint submitted successfully! "
+            f"Your ID: {complaint_id} | "
+            f"AI Category: {ai_category}"
+        )
 
     return render_template("submit_complaint.html")
 
 
+# Admin Dashboard
 @app.route("/admin")
 def admin_dashboard():
 
@@ -161,6 +209,7 @@ def update_status(complaint_id):
     return redirect(url_for("admin_dashboard"))
 
 
+# Track Complaint
 @app.route("/track", methods=["GET", "POST"])
 def track_complaint():
 
@@ -168,6 +217,7 @@ def track_complaint():
     message = None
 
     if request.method == "POST":
+
         complaint_id = request.form.get(
             "complaint_id", ""
         ).strip().upper()
@@ -175,14 +225,20 @@ def track_complaint():
         conn = get_db_connection()
 
         complaint = conn.execute(
-            "SELECT * FROM complaints WHERE complaint_id = ?",
+            """
+            SELECT * FROM complaints
+            WHERE complaint_id = ?
+            """,
             (complaint_id,)
         ).fetchone()
 
         conn.close()
 
         if complaint is None:
-            message = "No complaint found. Please check your Complaint ID."
+            message = (
+                "No complaint found. "
+                "Please check your Complaint ID."
+            )
 
     return render_template(
         "track_complaint.html",
@@ -191,6 +247,7 @@ def track_complaint():
     )
 
 
+# Run Application
 if __name__ == "__main__":
     init_db()
     app.run(debug=True)

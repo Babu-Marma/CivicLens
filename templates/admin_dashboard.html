@@ -9,7 +9,7 @@
 
     <style>
         .dashboard {
-            max-width: 1200px;
+            max-width: 1300px;
             margin: 40px auto;
             padding: 20px;
         }
@@ -45,6 +45,7 @@
             width: 100%;
             border-collapse: collapse;
             margin-top: 15px;
+            min-width: 1050px;
         }
 
         th, td {
@@ -61,6 +62,16 @@
         .status {
             font-weight: bold;
             color: #176b55;
+        }
+
+        .ai-category {
+            display: inline-block;
+            background: #e5f3ff;
+            color: #1762a0;
+            padding: 6px 10px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: bold;
         }
 
         .status-form {
@@ -139,7 +150,8 @@
                     <tr>
                         <th>Complaint ID</th>
                         <th>Name</th>
-                        <th>Category</th>
+                        <th>User Category</th>
+                        <th>AI Detected Category</th>
                         <th>Location</th>
                         <th>Status</th>
                         <th>Update Status</th>
@@ -150,9 +162,19 @@
                 <tbody>
                     {% for complaint in complaints %}
                     <tr>
+
                         <td>{{ complaint['complaint_id'] }}</td>
+
                         <td>{{ complaint['name'] }}</td>
+
                         <td>{{ complaint['category'] }}</td>
+
+                        <td>
+                            <span class="ai-category">
+                                {{ complaint['ai_category'] or 'Not Classified' }}
+                            </span>
+                        </td>
+
                         <td>{{ complaint['location'] }}</td>
 
                         <td class="status">
@@ -187,11 +209,12 @@
                         </td>
 
                         <td>{{ complaint['created_at'] }}</td>
+
                     </tr>
 
                     {% else %}
                     <tr>
-                        <td colspan="7">No complaints found.</td>
+                        <td colspan="8">No complaints found.</td>
                     </tr>
                     {% endfor %}
                 </tbody>
