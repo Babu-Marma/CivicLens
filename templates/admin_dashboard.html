@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -488,6 +487,7 @@ th {
             Welcome, {{ session.get('admin_username', 'Admin') }}
         </span>
 
+        <a href="{{ url_for('insights') }}" class="audit-btn">Insights</a>
         <a href="{{ url_for('audit_logs') }}" class="audit-btn">Audit Trail</a>
         <a href="{{ url_for('officer_dashboard') }}" class="audit-btn">Officer Portal</a>
         <a href="{{ url_for('admin_logout') }}" class="logout-btn">Logout</a>

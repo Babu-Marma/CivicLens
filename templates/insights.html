@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Insights | CivicLens</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        :root {
+            --ink: #243b4a;
+            --muted: #6c808c;
+            --teal: #2f7f7a;
+            --teal-soft: #eaf4f3;
+            --bg: #f7fafa;
+            --surface: #ffffff;
+            --border: #e3eceb;
+        }
+        * { box-sizing: border-box; }
+        body {
+            background: var(--bg);
+            color: var(--ink);
+            font-family: system-ui, -apple-system, sans-serif;
+            margin: 0;
+        }
+        .wrap { max-width: 980px; margin: 36px auto; padding: 0 20px; }
+        .top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+        .eyebrow {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--teal);
+            margin-bottom: 4px;
+        }
+        .back-btn {
+            background: var(--surface);
+            color: var(--ink);
+            border: 1px solid #cfdcdb;
+            text-decoration: none;
+            padding: 9px 14px;
+            border-radius: 7px;
+            font-weight: 600;
+            font-size: 13px;
+        }
+        .back-btn:hover { background: var(--teal-soft); border-color: var(--teal); }
+        .target-bar {
+            background: var(--teal-soft);
+            border: 1px solid #cbe3e0;
+            border-radius: 10px;
+            padding: 12px 16px;
+            margin-bottom: 22px;
+            font-size: 13px;
+            color: var(--ink);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+        }
+        .pill { padding: 3px 10px; border-radius: 999px; font-weight: 600; font-size: 12px; border: 1px solid transparent; }
+        .pill-high { background: #fdf0f0; color: #9e3838; border-color: #f0d1d1; }
+        .pill-med { background: #f6f3ea; color: #7a6227; border-color: #e6dec5; }
+        .pill-low { background: #ffffff; color: var(--teal); border-color: #cbe3e0; }
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .kpi {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 18px 20px;
+        }
+        .kpi small {
+            color: var(--muted);
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+        .kpi .val { font-size: 28px; font-weight: 700; margin-top: 6px; color: var(--teal); }
+        .kpi .val.warn { color: #9e3838; }
+        .panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 22px 24px;
+            margin-bottom: 20px;
+        }
+        .panel h2 { margin: 0 0 6px; font-size: 18px; }
+        .sub { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+
+        .fb-list { display: grid; gap: 12px; }
+        .fb-card {
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 14px 16px;
+            background: #fbfdfd;
+        }
+        .fb-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 8px;
+        }
+        .fb-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .cid-link { font-weight: 700; color: var(--ink); text-decoration: none; font-size: 14px; }
+        .cid-link:hover { color: var(--teal); text-decoration: underline; }
+        .tag {
+            font-size: 12px;
+            color: var(--muted);
+            background: #eef4f4;
+            padding: 3px 9px;
+            border-radius: 999px;
+        }
+        .stars {
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+            border: 1px solid transparent;
+        }
+        .s-high { background: var(--teal-soft); color: var(--teal); border-color: #cbe3e0; }
+        .s-mid  { background: #f6f3ea; color: #7a6227; border-color: #e6dec5; }
+        .s-low  { background: #fdf0f0; color: #9e3838; border-color: #f0d1d1; }
+        .fb-comment { margin: 0; font-size: 14px; line-height: 1.55; color: var(--ink); white-space: pre-wrap; }
+        .fb-empty { margin: 0; font-size: 13px; color: var(--muted); font-style: italic; }
+
+        table { width: 100%; border-collapse: collapse; }
+        th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--border); font-size: 14px; }
+        th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; background: #f9fcfc; }
+        .badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+            background: #fdf0f0;
+            color: #9e3838;
+            border: 1px solid #f0d1d1;
+        }
+        .empty {
+            background: var(--bg);
+            border: 1px dashed #c9d9d8;
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+            color: var(--muted);
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <main class="wrap">
+        <div class="top">
+            <div>
+                <div class="eyebrow">Admin Analytics</div>
+                <h1 style="margin:0;">Insights</h1>
+                <p class="sub" style="margin:4px 0 0;">Citizen feedback &amp; overdue complaint tracking</p>
+            </div>
+            <a class="back-btn" href="/admin">← Back to dashboard</a>
+        </div>
+
+        <div class="target-bar">
+            <strong>Target resolution time:</strong>
+            <span class="pill pill-high">High: 2 days</span>
+            <span class="pill pill-med">Medium: 7 days</span>
+            <span class="pill pill-low">Low: 14 days</span>
+            <span style="color:var(--muted);">— Open complaints past these limits are marked overdue.</span>
+        </div>
+
+        <section class="kpi-grid">
+            <div class="kpi">
+                <small>Citizen Rating</small>
+                <div class="val">
+                    {% if avg.n %}{{ avg.a }} / 5{% else %}None yet{% endif %}
+                </div>
+                <div class="sub" style="margin:4px 0 0;">{{ avg.n }} response{{ '' if avg.n == 1 else 's' }}</div>
+            </div>
+            <div class="kpi">
+                <small>Overdue Complaints</small>
+                <div class="val {% if late %}warn{% endif %}">{{ late|length }}</div>
+                <div class="sub" style="margin:4px 0 0;">Open complaints past target time</div>
+            </div>
+            <div class="kpi">
+                <small>Written Comments</small>
+                <div class="val">{{ feedbacks|selectattr('comment')|list|length }}</div>
+                <div class="sub" style="margin:4px 0 0;">Latest feedback below</div>
+            </div>
+        </section>
+
+        <section class="panel">
+            <h2>Recent citizen feedback</h2>
+            <p class="sub">Ratings and comments submitted for resolved complaints.</p>
+            {% if feedbacks %}
+                <div class="fb-list">
+                    {% for f in feedbacks %}
+                        <article class="fb-card">
+                            <div class="fb-top">
+                                <div class="fb-meta">
+                                    <a class="cid-link" href="/progress/{{ f.complaint_id }}">{{ f.complaint_id }}</a>
+                                    {% if f.category %}<span class="tag">{{ f.category }}</span>{% endif %}
+                                    {% if f.location %}<span class="tag">{{ f.location }}</span>{% endif %}
+                                </div>
+                                <span class="stars {% if f.rating >= 4 %}s-high{% elif f.rating == 3 %}s-mid{% else %}s-low{% endif %}">
+                                    ★ {{ f.rating }} / 5
+                                </span>
+                            </div>
+                            {% if f.comment %}
+                                <p class="fb-comment">{{ f.comment }}</p>
+                            {% else %}
+                                <p class="fb-empty">No written comment provided.</p>
+                            {% endif %}
+                        </article>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty">No citizen feedback submitted yet.</div>
+            {% endif %}
+        </section>
+
+        <section class="panel">
+            <h2>Overdue complaints</h2>
+            <p class="sub">Sorted longest overdue first.</p>
+            {% if late %}
+                <table>
+                    <thead>
+                        <tr><th>Complaint ID</th><th>Priority</th><th>Status</th><th>Overdue</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for days, r in late %}
+                            <tr>
+                                <td><a class="cid-link" href="/progress/{{ r.complaint_id }}">{{ r.complaint_id }}</a></td>
+                                <td>{{ r.priority or 'Medium' }}</td>
+                                <td>{{ r.status }}</td>
+                                <td><span class="badge">{{ days }}d late</span></td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <div class="empty">Nothing is overdue right now.</div>
+            {% endif %}
+        </section>
+    </main>
+</body>
+</html>
