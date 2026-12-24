@@ -1,0 +1,87 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CivicLens | Public Service Intelligence</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+    <header>
+        <nav class="navbar">
+            <h2>CivicLens</h2>
+            <div class="nav-links">
+                <a href="/">Home</a>
+                <a href="#services">Services</a>
+                <a href="#about">About</a>
+            </div>
+            <a href="/submit" class="nav-button">Submit Complaint</a>
+        </nav>
+    </header>
+
+    <main>
+        <section class="hero">
+            <p class="tagline">SMARTER GOVERNANCE • BETTER SERVICES</p>
+
+            <h1>Your Voice Matters.<br>
+                <span>Let's Improve Public Services.</span>
+            </h1>
+
+            <p class="description">
+                CivicLens helps citizens report public service issues
+                and enables authorities to make smarter decisions
+                through intelligent complaint analysis.
+            </p>
+
+            <div class="hero-buttons">
+                <a href="/track" class="secondary-btn">Track Complaint</a>
+                <a href="/submit" class="primary-btn">Submit a Complaint</a>
+                <a href="#services" class="secondary-btn">Explore Services</a>
+            </div>
+        </section>
+
+        <section id="services" class="services">
+            <h2>Our Core Services</h2>
+            <p>Making public service management smarter and more transparent.</p>
+
+            <div class="service-grid">
+                <div class="service-card">
+                    <h3>Complaint Submission</h3>
+                    <p>Report public service problems easily.</p>
+                </div>
+
+                <div class="service-card">
+                    <h3>Smart Analysis</h3>
+                    <p>Understand and classify complaints intelligently.</p>
+                </div>
+
+                <div class="service-card">
+                    <h3>Complaint Tracking</h3>
+                    <p>Track complaint progress transparently.</p>
+                </div>
+
+                <div class="service-card">
+                    <h3>Priority Assessment</h3>
+                    <p>Help authorities identify urgent issues.</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="about" class="about">
+            <h2>About CivicLens</h2>
+            <p>
+                CivicLens is a Bangladesh-focused civic intelligence
+                platform designed to improve public service accountability
+                through data-driven insights.
+            </p>
+        </section>
+    </main>
+
+    <footer>
+        <p>© 2026 CivicLens | YSSE INNOVATION 1.0</p>
+    </footer>
+
+</body>
+</html>

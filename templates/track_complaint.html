@@ -1,0 +1,79 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Track Complaint | CivicLens</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+    <header>
+        <nav class="navbar">
+            <h2>CivicLens</h2>
+            <a href="/">Home</a>
+        </nav>
+    </header>
+
+    <main class="form-container">
+
+        <h1>Track Your Complaint</h1>
+        <p>Enter your Complaint ID below.</p>
+
+        <form method="POST" action="/track">
+
+            <label>Complaint ID</label>
+
+            <input
+                type="text"
+                name="complaint_id"
+                placeholder="CL-C035B267"
+                required
+            >
+
+            <button type="submit">Track Complaint</button>
+
+        </form>
+
+        {% if message %}
+            <p style="color:red; margin-top:20px;">
+                {{ message }}
+            </p>
+        {% endif %}
+
+        {% if complaint %}
+
+            <div class="complaint-result">
+
+                <h2>Complaint Details</h2>
+
+                <p>Complaint ID: {{ complaint['complaint_id'] }}</p>
+
+                <p>Name: {{ complaint['name'] }}</p>
+
+                <p>Category: {{ complaint['category'] }}</p>
+
+                <p>Location: {{ complaint['location'] }}</p>
+
+                <p>Description: {{ complaint['description'] }}</p>
+
+                <p>Status: {{ complaint['status'] }}</p>
+
+                {% if complaint['evidence'] %}
+                    <img
+                        src="{{ url_for('static', filename='uploads/' + complaint['evidence']) }}"
+                        width="200"
+                        alt="Complaint Evidence"
+                    >
+                {% endif %}
+
+            </div>
+
+        {% endif %}
+
+    </main>
+
+</body>
+</html>
