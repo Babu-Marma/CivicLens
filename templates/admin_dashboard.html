@@ -45,7 +45,7 @@
             width: 100%;
             border-collapse: collapse;
             margin-top: 15px;
-            min-width: 1250px;
+            min-width: 1450px;
         }
 
         th, td {
@@ -100,6 +100,31 @@
         .priority-unknown {
             background: #e5e7eb;
             color: #374151;
+        }
+
+        /* Duplicate Alert */
+        .duplicate-alert {
+            display: inline-block;
+            background: #fff1f2;
+            color: #be123c;
+            padding: 7px 10px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: bold;
+            line-height: 1.6;
+        }
+
+        .not-duplicate {
+            color: #15803d;
+            font-weight: bold;
+            font-size: 13px;
+        }
+
+        .duplicate-id {
+            display: block;
+            color: #9f1239;
+            font-size: 12px;
+            margin-top: 4px;
         }
 
         .status-form {
@@ -181,6 +206,7 @@
                         <th>User Category</th>
                         <th>AI Detected Category</th>
                         <th>AI Priority</th>
+                        <th>Duplicate Alert</th>
                         <th>Location</th>
                         <th>Status</th>
                         <th>Update Status</th>
@@ -215,6 +241,28 @@
                                 {% endif %}">
                                 {{ priority }}
                             </span>
+                        </td>
+
+                        <!-- Duplicate Detection Result -->
+                        <td>
+                            {% if complaint['duplicate_of'] %}
+
+                                <span class="duplicate-alert">
+                                    Potential Duplicate
+                                    <span class="duplicate-id">
+                                        {{ complaint['duplicate_of'] }}
+                                    </span>
+                                    Similarity:
+                                    {{ "%.2f"|format(complaint['duplicate_score'] or 0) }}%
+                                </span>
+
+                            {% else %}
+
+                                <span class="not-duplicate">
+                                    No Match Found
+                                </span>
+
+                            {% endif %}
                         </td>
 
                         <td>{{ complaint['location'] }}</td>
@@ -256,7 +304,7 @@
 
                     {% else %}
                     <tr>
-                        <td colspan="9">No complaints found.</td>
+                        <td colspan="10">No complaints found.</td>
                     </tr>
                     {% endfor %}
                 </tbody>

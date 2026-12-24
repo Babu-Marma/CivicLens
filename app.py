@@ -6,6 +6,8 @@ from ai.classifier import classify_complaint, assess_priority
 import os
 import sqlite3
 import uuid
+import re
+from difflib import SequenceMatcher
 from datetime import datetime
 
 app = Flask(__name__)
@@ -42,11 +44,12 @@ def init_db():
             status TEXT DEFAULT 'Submitted',
             created_at TEXT,
             ai_category TEXT,
-            priority TEXT
+            priority TEXT,
+            duplicate_of TEXT,
+            duplicate_score REAL DEFAULT 0
         )
     """)
 
-    # Check existing database columns
     columns = [
         row["name"]
         for row in conn.execute(
@@ -54,20 +57,115 @@ def init_db():
         ).fetchall()
     ]
 
-    # Add AI Category column if missing
     if "ai_category" not in columns:
         conn.execute(
             "ALTER TABLE complaints ADD COLUMN ai_category TEXT"
         )
 
-    # Add Priority column if missing
     if "priority" not in columns:
         conn.execute(
             "ALTER TABLE complaints ADD COLUMN priority TEXT"
         )
 
+    if "duplicate_of" not in columns:
+        conn.execute(
+            "ALTER TABLE complaints ADD COLUMN duplicate_of TEXT"
+        )
+
+    if "duplicate_score" not in columns:
+        conn.execute(
+            "ALTER TABLE complaints ADD COLUMN duplicate_score REAL DEFAULT 0"
+        )
+
     conn.commit()
     conn.close()
+
+
+# Text Normalization
+def normalize_text(text):
+    text = text.lower().strip()
+    text = re.sub(r"\s+", " ", text)
+    return text
+
+
+# Calculate Text Similarity
+def calculate_similarity(text1, text2):
+
+    text1 = normalize_text(text1)
+    text2 = normalize_text(text2)
+
+    sequence_score = SequenceMatcher(
+        None, text1, text2
+    ).ratio()
+
+    words1 = set(text1.split())
+    words2 = set(text2.split())
+
+    if not words1 or not words2:
+        jaccard_score = 0
+    else:
+        jaccard_score = len(words1 & words2) / len(words1 | words2)
+
+    similarity = (
+        sequence_score * 0.65 +
+        jaccard_score * 0.35
+    )
+
+    return similarity
+
+
+# Duplicate Complaint Detection
+def detect_duplicate(category, ai_category, location, description):
+
+    conn = get_db_connection()
+
+    existing_complaints = conn.execute("""
+        SELECT complaint_id, category, ai_category,
+               location, description
+        FROM complaints
+        ORDER BY id DESC
+    """).fetchall()
+
+    conn.close()
+
+    best_match = None
+    highest_score = 0
+
+    for complaint in existing_complaints:
+
+        text_similarity = calculate_similarity(
+            description,
+            complaint["description"]
+        )
+
+        category_match = (
+            ai_category == complaint["ai_category"]
+            or category == complaint["category"]
+        )
+
+        location_match = (
+            normalize_text(location)
+            == normalize_text(complaint["location"])
+        )
+
+        score = text_similarity * 80
+
+        if category_match:
+            score += 10
+
+        if location_match:
+            score += 10
+
+        score = min(score, 100)
+
+        if score > highest_score:
+            highest_score = score
+            best_match = complaint["complaint_id"]
+
+    if highest_score >= 65:
+        return best_match, round(highest_score, 2)
+
+    return None, round(highest_score, 2)
 
 
 # Home Page
@@ -95,6 +193,14 @@ def submit_complaint():
 
         # AI Priority Assessment
         priority = assess_priority(description)
+
+        # Duplicate Detection
+        duplicate_of, duplicate_score = detect_duplicate(
+            category,
+            ai_category,
+            location,
+            description
+        )
 
         # Evidence Upload
         evidence = request.files.get("evidence")
@@ -134,9 +240,11 @@ def submit_complaint():
                 location,
                 description,
                 evidence,
+                duplicate_of,
+                duplicate_score,
                 created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             complaint_id,
             name,
@@ -146,18 +254,28 @@ def submit_complaint():
             location,
             description,
             filename,
+            duplicate_of,
+            duplicate_score,
             datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         ))
 
         conn.commit()
         conn.close()
 
-        return (
+        result = (
             f"Complaint submitted successfully! "
             f"Your ID: {complaint_id} | "
             f"AI Category: {ai_category} | "
             f"Priority: {priority}"
         )
+
+        if duplicate_of:
+            result += (
+                f" | Potential Duplicate: {duplicate_of}"
+                f" | Similarity: {duplicate_score}%"
+            )
+
+        return result
 
     return render_template("submit_complaint.html")
 
