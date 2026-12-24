@@ -5,75 +5,665 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Track Complaint | CivicLens</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background: #f4f7fb;
+            color: #172b4d;
+            min-height: 100vh;
+        }
+
+        :root {
+            --navy: #102b46;
+            --teal: #087f70;
+            --teal-light: #e5f5f1;
+            --muted: #718096;
+            --border: #e5ebf2;
+            --white: #ffffff;
+        }
+
+        /* Navigation */
+
+        .navbar {
+            height: 76px;
+            background: white;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 8%;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            font-family: 'Manrope', sans-serif;
+            font-size: 23px;
+            font-weight: 800;
+            color: var(--navy);
+            text-decoration: none;
+        }
+
+        .brand-icon {
+            width: 38px;
+            height: 38px;
+            background: var(--teal);
+            color: white;
+            border-radius: 11px;
+            display: grid;
+            place-items: center;
+            font-size: 20px;
+        }
+
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 28px;
+        }
+
+        .nav-links a {
+            color: #53657a;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .nav-links a:hover {
+            color: var(--teal);
+        }
+
+        .nav-button {
+            background: var(--navy);
+            color: white !important;
+            padding: 11px 18px;
+            border-radius: 8px;
+        }
+
+        /* Hero */
+
+        .hero {
+            background: var(--navy);
+            padding: 65px 20px 105px;
+            text-align: center;
+            color: white;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero::before {
+            content: "";
+            position: absolute;
+            width: 350px;
+            height: 350px;
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 50%;
+            right: -100px;
+            top: -170px;
+        }
+
+        .hero::after {
+            content: "";
+            position: absolute;
+            width: 280px;
+            height: 280px;
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 50%;
+            left: -100px;
+            bottom: -170px;
+        }
+
+        .hero-label {
+            display: inline-block;
+            padding: 7px 14px;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 30px;
+            color: #9ee7d9;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            margin-bottom: 18px;
+        }
+
+        .hero h1 {
+            font-family: 'Manrope', sans-serif;
+            font-size: clamp(30px, 5vw, 45px);
+            font-weight: 800;
+            margin-bottom: 14px;
+        }
+
+        .hero p {
+            color: #bdcbd9;
+            font-size: 15px;
+            line-height: 1.7;
+        }
+
+        /* Main Search */
+
+        .main-container {
+            max-width: 1000px;
+            margin: -55px auto 70px;
+            padding: 0 20px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .search-card {
+            background: white;
+            padding: 32px;
+            border-radius: 16px;
+            box-shadow: 0 12px 40px rgba(16,43,70,0.09);
+            border: 1px solid var(--border);
+        }
+
+        .search-card h2 {
+            font-family: 'Manrope', sans-serif;
+            font-size: 20px;
+            margin-bottom: 8px;
+        }
+
+        .search-card .subtitle {
+            color: var(--muted);
+            font-size: 14px;
+            margin-bottom: 22px;
+        }
+
+        .search-form {
+            display: flex;
+            gap: 12px;
+        }
+
+        .search-form input {
+            flex: 1;
+            min-width: 0;
+            padding: 15px 17px;
+            border: 1px solid #dce4ed;
+            border-radius: 9px;
+            font-size: 14px;
+            font-family: inherit;
+            outline: none;
+            transition: 0.2s;
+        }
+
+        .search-form input:focus {
+            border-color: var(--teal);
+            box-shadow: 0 0 0 3px rgba(8,127,112,0.1);
+        }
+
+        .search-form button {
+            background: var(--teal);
+            color: white;
+            border: none;
+            padding: 0 25px;
+            border-radius: 9px;
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .search-form button:hover {
+            background: #06685c;
+            transform: translateY(-1px);
+        }
+
+        .error-message {
+            margin-top: 18px;
+            padding: 13px 16px;
+            border-radius: 8px;
+            color: #b42318;
+            background: #fff0ee;
+            font-size: 14px;
+        }
+
+        /* Result */
+
+        .result-card {
+            margin-top: 25px;
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 8px 30px rgba(16,43,70,0.05);
+            animation: appear 0.4s ease;
+        }
+
+        @keyframes appear {
+            from {
+                opacity: 0;
+                transform: translateY(12px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .result-header {
+            padding: 25px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .result-header h2 {
+            font-family: 'Manrope', sans-serif;
+            font-size: 19px;
+        }
+
+        .result-header p {
+            color: var(--muted);
+            font-size: 13px;
+            margin-top: 6px;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 9px 15px;
+            background: #fff4df;
+            color: #a56800;
+            border-radius: 30px;
+            font-size: 12px;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+
+        .status-badge.in-progress {
+            background: #e8f2ff;
+            color: #2162a5;
+        }
+
+        .status-badge.resolved {
+            background: #e4f6ed;
+            color: #087443;
+        }
+
+        .details-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 24px;
+            padding: 28px 30px;
+        }
+
+        .detail-item span {
+            display: block;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 7px;
+        }
+
+        .detail-item strong {
+            font-size: 14px;
+            color: var(--navy);
+            font-weight: 700;
+            overflow-wrap: anywhere;
+        }
+
+        .description {
+            padding: 0 30px 28px;
+        }
+
+        .description span {
+            display: block;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .description p {
+            background: #f7f9fc;
+            padding: 16px;
+            border-radius: 9px;
+            font-size: 14px;
+            line-height: 1.7;
+            color: #43546a;
+        }
+
+        /* Progress */
+
+        .progress-section {
+            padding: 28px 30px 35px;
+            border-top: 1px solid var(--border);
+        }
+
+        .progress-section h3 {
+            font-family: 'Manrope', sans-serif;
+            font-size: 17px;
+            margin-bottom: 35px;
+        }
+
+        .progress-track {
+            display: flex;
+            align-items: flex-start;
+            position: relative;
+        }
+
+        .progress-track::before {
+            content: "";
+            position: absolute;
+            height: 4px;
+            background: #e6edf2;
+            top: 17px;
+            left: 16%;
+            right: 16%;
+        }
+
+        .progress-step {
+            flex: 1;
+            text-align: center;
+            position: relative;
+            z-index: 1;
+        }
+
+        .step-circle {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: #e6edf2;
+            color: #7b8b9e;
+            display: grid;
+            place-items: center;
+            margin: 0 auto 12px;
+            font-size: 14px;
+            font-weight: 800;
+            border: 4px solid white;
+            box-sizing: content-box;
+        }
+
+        .progress-step.active .step-circle {
+            background: var(--teal);
+            color: white;
+            box-shadow: 0 0 0 3px #d9f0eb;
+        }
+
+        .progress-step strong {
+            display: block;
+            font-size: 13px;
+            color: #9aa7b5;
+        }
+
+        .progress-step.active strong {
+            color: var(--navy);
+        }
+
+        .progress-step small {
+            display: block;
+            font-size: 11px;
+            color: #9aa7b5;
+            margin-top: 5px;
+        }
+
+        /* Evidence */
+
+        .evidence-section {
+            padding: 0 30px 30px;
+        }
+
+        .evidence-section h3 {
+            font-size: 16px;
+            margin-bottom: 13px;
+        }
+
+        .evidence-section img {
+            max-width: 250px;
+            width: 100%;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+        }
+
+        /* Footer */
+
+        footer {
+            text-align: center;
+            padding: 25px 15px;
+            color: #8b98a8;
+            font-size: 12px;
+            border-top: 1px solid var(--border);
+        }
+
+        footer strong {
+            color: var(--teal);
+        }
+
+        @media(max-width: 650px) {
+            .navbar {
+                padding: 0 5%;
+            }
+
+            .nav-links {
+                gap: 12px;
+            }
+
+            .nav-links a:not(.nav-button) {
+                display: none;
+            }
+
+            .hero {
+                padding: 50px 18px 90px;
+            }
+
+            .search-card {
+                padding: 23px 18px;
+            }
+
+            .search-form {
+                flex-direction: column;
+            }
+
+            .search-form button {
+                padding: 15px;
+            }
+
+            .result-header {
+                padding: 22px 18px;
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .details-grid {
+                padding: 22px 18px;
+                gap: 20px 12px;
+            }
+
+            .description {
+                padding: 0 18px 22px;
+            }
+
+            .progress-section {
+                padding: 25px 12px 30px;
+            }
+
+            .progress-step strong {
+                font-size: 10px;
+            }
+
+            .progress-step small {
+                font-size: 9px;
+            }
+
+            .step-circle {
+                width: 30px;
+                height: 30px;
+            }
+
+            .progress-track::before {
+                top: 13px;
+            }
+
+            .evidence-section {
+                padding: 0 18px 25px;
+            }
+        }
+    </style>
 </head>
 
 <body>
 
-    <header>
-        <nav class="navbar">
-            <h2>CivicLens</h2>
+    <header class="navbar">
+        <a href="/" class="brand">
+            <span class="brand-icon">C</span>
+            CivicLens
+        </a>
+
+        <div class="nav-links">
             <a href="/">Home</a>
-        </nav>
+            <a href="/submit" class="nav-button">Submit Complaint</a>
+        </div>
     </header>
 
-    <main class="form-container">
-
+    <section class="hero">
+        <span class="hero-label">CIVICLENS • PUBLIC SERVICE PORTAL</span>
         <h1>Track Your Complaint</h1>
-        <p>Enter your Complaint ID below.</p>
+        <p>Stay informed. Follow your complaint journey.<br>
+        Transparency and accountability in public services.</p>
+    </section>
 
-        <form method="POST" action="/track">
+    <main class="main-container">
 
-            <label>Complaint ID</label>
-
-            <input
-                type="text"
-                name="complaint_id"
-                placeholder="CL-C035B267"
-                required
-            >
-
-            <button type="submit">Track Complaint</button>
-
-        </form>
-
-        {% if message %}
-            <p style="color:red; margin-top:20px;">
-                {{ message }}
+        <section class="search-card">
+            <h2>Check Complaint Status</h2>
+            <p class="subtitle">
+                Enter your unique Complaint ID to view the latest update.
             </p>
-        {% endif %}
+
+            <form method="POST" action="/track" class="search-form">
+                <input
+                    type="text"
+                    name="complaint_id"
+                    placeholder="e.g. CL-C035B267"
+                    value="{{ request.form.get('complaint_id', '') }}"
+                    required
+                >
+
+                <button type="submit">Track Complaint →</button>
+            </form>
+
+            {% if message %}
+                <div class="error-message">
+                    {{ message }}
+                </div>
+            {% endif %}
+        </section>
 
         {% if complaint %}
 
-            <div class="complaint-result">
+            {% set status = complaint['status'] %}
 
-                <h2>Complaint Details</h2>
+            <section class="result-card">
 
-                <p>Complaint ID: {{ complaint['complaint_id'] }}</p>
+                <div class="result-header">
+                    <div>
+                        <h2>Complaint Overview</h2>
+                        <p>Reference ID: {{ complaint['complaint_id'] }}</p>
+                    </div>
 
-                <p>Name: {{ complaint['name'] }}</p>
+                    <span class="status-badge
+                        {% if status == 'In Progress' %}in-progress
+                        {% elif status == 'Resolved' %}resolved
+                        {% endif %}">
+                        {{ status }}
+                    </span>
+                </div>
 
-                <p>Category: {{ complaint['category'] }}</p>
+                <div class="details-grid">
 
-                <p>Location: {{ complaint['location'] }}</p>
+                    <div class="detail-item">
+                        <span>COMPLAINANT NAME</span>
+                        <strong>{{ complaint['name'] }}</strong>
+                    </div>
 
-                <p>Description: {{ complaint['description'] }}</p>
+                    <div class="detail-item">
+                        <span>COMPLAINT CATEGORY</span>
+                        <strong>{{ complaint['category'] }}</strong>
+                    </div>
 
-                <p>Status: {{ complaint['status'] }}</p>
+                    <div class="detail-item">
+                        <span>LOCATION</span>
+                        <strong>{{ complaint['location'] }}</strong>
+                    </div>
+
+                    <div class="detail-item">
+                        <span>SUBMISSION DATE</span>
+                        <strong>{{ complaint['created_at'] }}</strong>
+                    </div>
+
+                </div>
+
+                <div class="description">
+                    <span>COMPLAINT DESCRIPTION</span>
+                    <p>{{ complaint['description'] }}</p>
+                </div>
+
+                <div class="progress-section">
+                    <h3>Complaint Resolution Journey</h3>
+
+                    <div class="progress-track">
+
+                        <div class="progress-step active">
+                            <div class="step-circle">✓</div>
+                            <strong>Submitted</strong>
+                            <small>Received</small>
+                        </div>
+
+                        <div class="progress-step
+                            {% if status in ['In Progress', 'Resolved'] %}active{% endif %}">
+                            <div class="step-circle">
+                                {% if status in ['In Progress', 'Resolved'] %}✓{% else %}2{% endif %}
+                            </div>
+                            <strong>In Progress</strong>
+                            <small>Under Review</small>
+                        </div>
+
+                        <div class="progress-step
+                            {% if status == 'Resolved' %}active{% endif %}">
+                            <div class="step-circle">
+                                {% if status == 'Resolved' %}✓{% else %}3{% endif %}
+                            </div>
+                            <strong>Resolved</strong>
+                            <small>Completed</small>
+                        </div>
+
+                    </div>
+                </div>
 
                 {% if complaint['evidence'] %}
-                    <img
-                        src="{{ url_for('static', filename='uploads/' + complaint['evidence']) }}"
-                        width="200"
-                        alt="Complaint Evidence"
-                    >
+                    <div class="evidence-section">
+                        <h3>Supporting Evidence</h3>
+
+                        <img
+                            src="{{ url_for('static', filename='uploads/' + complaint['evidence']) }}"
+                            alt="Complaint Evidence"
+                        >
+                    </div>
                 {% endif %}
 
-            </div>
+            </section>
 
         {% endif %}
 
     </main>
+
+    <footer>
+        © 2026 <strong>CivicLens</strong> — Intelligent Public Service Intelligence Platform.
+        <br><br>
+        Built for transparency, accountability and better governance.
+    </footer>
 
 </body>
 </html>

@@ -1,5 +1,5 @@
 
-from flask import Flask, render_template, request
+from flask import Flask, render_template, request, redirect, url_for
 from werkzeug.utils import secure_filename
 import os
 import sqlite3
@@ -101,6 +101,66 @@ def submit_complaint():
     return render_template("submit_complaint.html")
 
 
+@app.route("/admin")
+def admin_dashboard():
+
+    conn = get_db_connection()
+
+    total = conn.execute(
+        "SELECT COUNT(*) FROM complaints"
+    ).fetchone()[0]
+
+    pending = conn.execute(
+        "SELECT COUNT(*) FROM complaints WHERE status != 'Resolved'"
+    ).fetchone()[0]
+
+    resolved = conn.execute(
+        "SELECT COUNT(*) FROM complaints WHERE status = 'Resolved'"
+    ).fetchone()[0]
+
+    complaints = conn.execute(
+        "SELECT * FROM complaints ORDER BY id DESC"
+    ).fetchall()
+
+    conn.close()
+
+    return render_template(
+        "admin_dashboard.html",
+        total=total,
+        pending=pending,
+        resolved=resolved,
+        complaints=complaints
+    )
+
+
+# Update Complaint Status
+@app.route("/update_status/<int:complaint_id>", methods=["POST"])
+def update_status(complaint_id):
+
+    new_status = request.form.get("status")
+
+    allowed_statuses = [
+        "Submitted",
+        "In Progress",
+        "Resolved"
+    ]
+
+    if new_status not in allowed_statuses:
+        return "Invalid status!", 400
+
+    conn = get_db_connection()
+
+    conn.execute(
+        "UPDATE complaints SET status = ? WHERE id = ?",
+        (new_status, complaint_id)
+    )
+
+    conn.commit()
+    conn.close()
+
+    return redirect(url_for("admin_dashboard"))
+
+
 @app.route("/track", methods=["GET", "POST"])
 def track_complaint():
 
@@ -108,7 +168,9 @@ def track_complaint():
     message = None
 
     if request.method == "POST":
-        complaint_id = request.form.get("complaint_id", "").strip().upper()
+        complaint_id = request.form.get(
+            "complaint_id", ""
+        ).strip().upper()
 
         conn = get_db_connection()
 
@@ -127,6 +189,7 @@ def track_complaint():
         complaint=complaint,
         message=message
     )
+
 
 if __name__ == "__main__":
     init_db()
