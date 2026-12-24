@@ -1,6 +1,11 @@
 
-from flask import Flask, render_template, request, redirect, url_for
+from flask import (
+    Flask, render_template, request, redirect,
+    url_for, session
+)
 from werkzeug.utils import secure_filename
+from werkzeug.security import generate_password_hash, check_password_hash
+from functools import wraps
 from ai.classifier import classify_complaint, assess_priority
 
 import os
@@ -10,7 +15,14 @@ import re
 from difflib import SequenceMatcher
 from datetime import datetime
 
+
 app = Flask(__name__)
+
+# Secret Key
+app.secret_key = os.environ.get(
+    "SECRET_KEY",
+    "civiclens-demo-secret-change-before-deployment"
+)
 
 UPLOAD_FOLDER = "static/uploads"
 DATABASE = "database/civiclens.db"
@@ -26,6 +38,18 @@ def get_db_connection():
     conn = sqlite3.connect(DATABASE)
     conn.row_factory = sqlite3.Row
     return conn
+
+
+# Admin Login Required Decorator
+def login_required(function):
+    @wraps(function)
+    def wrapper(*args, **kwargs):
+        if "admin_id" not in session:
+            return redirect(url_for("admin_login"))
+
+        return function(*args, **kwargs)
+
+    return wrapper
 
 
 # Initialize Database
@@ -50,6 +74,7 @@ def init_db():
         )
     """)
 
+    # Existing Complaint Table Migration
     columns = [
         row["name"]
         for row in conn.execute(
@@ -76,6 +101,42 @@ def init_db():
         conn.execute(
             "ALTER TABLE complaints ADD COLUMN duplicate_score REAL DEFAULT 0"
         )
+
+    # Admin Accounts Table
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS admins (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT UNIQUE NOT NULL,
+            password_hash TEXT NOT NULL,
+            created_at TEXT
+        )
+    """)
+
+    # Create Default Admin Only If No Admin Exists
+    admin_count = conn.execute(
+        "SELECT COUNT(*) FROM admins"
+    ).fetchone()[0]
+
+    if admin_count == 0:
+
+        default_username = os.environ.get(
+            "ADMIN_USERNAME", "admin"
+        )
+
+        default_password = os.environ.get(
+            "ADMIN_PASSWORD", "CivicLens@2026"
+        )
+
+        password_hash = generate_password_hash(default_password)
+
+        conn.execute("""
+            INSERT INTO admins (username, password_hash, created_at)
+            VALUES (?, ?, ?)
+        """, (
+            default_username,
+            password_hash,
+            datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        ))
 
     conn.commit()
     conn.close()
@@ -172,6 +233,57 @@ def detect_duplicate(category, ai_category, location, description):
 @app.route("/")
 def home():
     return render_template("index.html")
+
+
+# Admin Login
+@app.route("/admin/login", methods=["GET", "POST"])
+def admin_login():
+
+    if "admin_id" in session:
+        return redirect(url_for("admin_dashboard"))
+
+    error = None
+
+    if request.method == "POST":
+
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+
+        conn = get_db_connection()
+
+        admin = conn.execute("""
+            SELECT * FROM admins
+            WHERE username = ?
+        """, (username,)).fetchone()
+
+        conn.close()
+
+        if admin and check_password_hash(
+            admin["password_hash"], password
+        ):
+
+            session.clear()
+            session["admin_id"] = admin["id"]
+            session["admin_username"] = admin["username"]
+
+            return redirect(url_for("admin_dashboard"))
+
+        error = "Invalid username or password!"
+
+    return render_template(
+        "login.html",
+        error=error
+    )
+
+
+# Admin Logout
+@app.route("/admin/logout")
+@login_required
+def admin_logout():
+
+    session.clear()
+
+    return redirect(url_for("admin_login"))
 
 
 # Submit Complaint
@@ -282,6 +394,7 @@ def submit_complaint():
 
 # Admin Dashboard with Analytics
 @app.route("/admin")
+@login_required
 def admin_dashboard():
 
     conn = get_db_connection()
@@ -351,6 +464,7 @@ def admin_dashboard():
 
 # Update Complaint Status
 @app.route("/update_status/<int:complaint_id>", methods=["POST"])
+@login_required
 def update_status(complaint_id):
 
     new_status = request.form.get("status")

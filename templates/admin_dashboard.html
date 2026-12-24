@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -8,8 +8,6 @@
     <title>Admin Dashboard | CivicLens</title>
 
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-
-    <!-- Chart.js Library -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <style>
@@ -19,6 +17,41 @@
             padding: 20px;
         }
 
+        /* Admin Navigation */
+        .navbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .admin-nav {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .admin-welcome {
+            color: #176b55;
+            font-weight: bold;
+        }
+
+        .logout-btn {
+            background: #dc2626;
+            color: white !important;
+            padding: 9px 16px;
+            border-radius: 6px;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        .logout-btn:hover {
+            background: #b91c1c;
+        }
+
+        /* Statistics */
         .stats {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -74,12 +107,6 @@
             height: 280px;
         }
 
-        .chart-empty {
-            text-align: center;
-            color: #777;
-            padding: 30px 10px;
-        }
-
         /* Complaints Table */
         .table-container {
             overflow-x: auto;
@@ -121,6 +148,7 @@
             font-weight: bold;
         }
 
+        /* Priority */
         .priority {
             display: inline-block;
             padding: 6px 12px;
@@ -209,23 +237,41 @@
             .chart-card {
                 padding: 15px;
             }
+
+            .admin-nav {
+                gap: 10px;
+            }
         }
     </style>
 </head>
 
 <body>
 
+    <!-- Header / Admin Navigation -->
     <header>
         <nav class="navbar">
             <h2>CivicLens</h2>
-            <a href="/">Home</a>
+
+            <div class="admin-nav">
+                <a href="/">Home</a>
+
+                <span class="admin-welcome">
+                    Welcome, {{ session.get('admin_username', 'Admin') }}
+                </span>
+
+                <a href="{{ url_for('admin_logout') }}" class="logout-btn">
+                    Logout
+                </a>
+            </div>
         </nav>
     </header>
+
 
     <main class="dashboard">
 
         <h1>Admin Dashboard</h1>
         <p>Public Service Complaint Management Overview</p>
+
 
         <!-- Basic Statistics -->
         <section class="stats">
@@ -257,37 +303,31 @@
 
                 <!-- Category Chart -->
                 <div class="chart-card">
-
                     <h3>Category-wise Complaints</h3>
 
                     <div class="chart-wrapper">
                         <canvas id="categoryChart"></canvas>
                     </div>
-
                 </div>
 
 
                 <!-- Priority Chart -->
                 <div class="chart-card">
-
                     <h3>Priority Distribution</h3>
 
                     <div class="chart-wrapper">
                         <canvas id="priorityChart"></canvas>
                     </div>
-
                 </div>
 
 
                 <!-- Location Chart -->
                 <div class="chart-card">
-
                     <h3>Location-wise Complaints</h3>
 
                     <div class="chart-wrapper">
                         <canvas id="locationChart"></canvas>
                     </div>
-
                 </div>
 
             </div>
@@ -350,6 +390,7 @@
                             </span>
                         </td>
 
+
                         <!-- Duplicate Detection -->
                         <td>
 
@@ -378,11 +419,13 @@
 
                         </td>
 
+
                         <td>{{ complaint['location'] }}</td>
 
                         <td class="status">
                             {{ complaint['status'] }}
                         </td>
+
 
                         <!-- Update Status -->
                         <td>
@@ -605,3 +648,4 @@
 
 </body>
 </html>
+```
