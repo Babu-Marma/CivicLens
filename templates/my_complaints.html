@@ -1,0 +1,54 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Complaints | CivicLens</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>CivicLens</h1>
+        <h2>My Complaints</h2>
+
+        {% if complaints %}
+            <table border="1" cellpadding="10">
+                <thead>
+                    <tr>
+                        <th>Complaint ID</th>
+                        <th>Category</th>
+                        <th>Location</th>
+                        <th>Status</th>
+                        <th>Priority</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for complaint in complaints %}
+                    <tr>
+                        <td>{{ complaint['complaint_id'] }}</td>
+                        <td>{{ complaint['ai_category'] }}</td>
+                        <td>{{ complaint['location'] }}</td>
+                        <td>{{ complaint['status'] }}</td>
+                        <td>{{ complaint['priority'] }}</td>
+                        <td>{{ complaint['created_at'] }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p>You have not submitted any complaints yet.</p>
+        {% endif %}
+
+        <p>
+            <a href="{{ url_for('citizen_dashboard') }}">Back to Dashboard</a>
+        </p>
+
+        <p>
+            <a href="{{ url_for('submit_complaint') }}">Submit New Complaint</a>
+        </p>
+    </div>
+</body>
+</html>

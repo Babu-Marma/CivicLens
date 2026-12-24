@@ -1,0 +1,46 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Citizen Dashboard | CivicLens</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>CivicLens</h1>
+        <h2>Citizen Dashboard</h2>
+
+        <h3>Welcome, {{ session.get('citizen_name', 'Citizen') }}!</h3>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <p>{{ message }}</p>
+            {% endfor %}
+        {% endwith %}
+
+        <div>
+            <h3>Total Complaints: {{ total_complaints }}</h3>
+            <h3>Pending Complaints: {{ pending_complaints }}</h3>
+            <h3>Resolved Complaints: {{ resolved_complaints }}</h3>
+        </div>
+
+        <hr>
+
+        <h3>Quick Actions</h3>
+
+        <p>
+            <a href="{{ url_for('submit_complaint') }}">Submit a Complaint</a>
+        </p>
+
+        <p>
+            <a href="{{ url_for('citizen_my_complaints') }}">My Complaints</a>
+        </p>
+
+        <p>
+            <a href="{{ url_for('citizen_logout') }}">Logout</a>
+        </p>
+    </div>
+</body>
+</html>

@@ -1,7 +1,7 @@
 
 from flask import (
     Flask, render_template, request, redirect,
-    url_for, session
+    url_for, session, flash
 )
 from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -33,14 +33,20 @@ os.makedirs("database", exist_ok=True)
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
 
 
-# Database Connection
+# ==========================================
+# DATABASE CONNECTION
+# ==========================================
+
 def get_db_connection():
     conn = sqlite3.connect(DATABASE)
     conn.row_factory = sqlite3.Row
     return conn
 
 
-# Admin Login Required Decorator
+# ==========================================
+# LOGIN REQUIRED DECORATORS
+# ==========================================
+
 def login_required(function):
     @wraps(function)
     def wrapper(*args, **kwargs):
@@ -52,10 +58,26 @@ def login_required(function):
     return wrapper
 
 
-# Initialize Database
+def citizen_required(function):
+    @wraps(function)
+    def wrapper(*args, **kwargs):
+        if "citizen_id" not in session:
+            return redirect(url_for("citizen_login"))
+
+        return function(*args, **kwargs)
+
+    return wrapper
+
+
+# ==========================================
+# INITIALIZE DATABASE
+# ==========================================
+
 def init_db():
+
     conn = get_db_connection()
 
+    # Complaints Table
     conn.execute("""
         CREATE TABLE IF NOT EXISTS complaints (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -102,6 +124,23 @@ def init_db():
             "ALTER TABLE complaints ADD COLUMN duplicate_score REAL DEFAULT 0"
         )
 
+    if "citizen_id" not in columns:
+        conn.execute(
+            "ALTER TABLE complaints ADD COLUMN citizen_id INTEGER"
+        )
+
+    # Citizens Table
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS citizens (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            full_name TEXT NOT NULL,
+            email TEXT UNIQUE NOT NULL,
+            phone TEXT UNIQUE NOT NULL,
+            password_hash TEXT NOT NULL,
+            created_at TEXT
+        )
+    """)
+
     # Admin Accounts Table
     conn.execute("""
         CREATE TABLE IF NOT EXISTS admins (
@@ -130,7 +169,9 @@ def init_db():
         password_hash = generate_password_hash(default_password)
 
         conn.execute("""
-            INSERT INTO admins (username, password_hash, created_at)
+            INSERT INTO admins (
+                username, password_hash, created_at
+            )
             VALUES (?, ?, ?)
         """, (
             default_username,
@@ -142,14 +183,22 @@ def init_db():
     conn.close()
 
 
-# Text Normalization
+# ==========================================
+# TEXT NORMALIZATION
+# ==========================================
+
 def normalize_text(text):
+
     text = text.lower().strip()
     text = re.sub(r"\s+", " ", text)
+
     return text
 
 
-# Calculate Text Similarity
+# ==========================================
+# CALCULATE TEXT SIMILARITY
+# ==========================================
+
 def calculate_similarity(text1, text2):
 
     text1 = normalize_text(text1)
@@ -165,7 +214,9 @@ def calculate_similarity(text1, text2):
     if not words1 or not words2:
         jaccard_score = 0
     else:
-        jaccard_score = len(words1 & words2) / len(words1 | words2)
+        jaccard_score = (
+            len(words1 & words2) / len(words1 | words2)
+        )
 
     similarity = (
         sequence_score * 0.65 +
@@ -175,7 +226,10 @@ def calculate_similarity(text1, text2):
     return similarity
 
 
-# Duplicate Complaint Detection
+# ==========================================
+# DUPLICATE COMPLAINT DETECTION
+# ==========================================
+
 def detect_duplicate(category, ai_category, location, description):
 
     conn = get_db_connection()
@@ -229,13 +283,231 @@ def detect_duplicate(category, ai_category, location, description):
     return None, round(highest_score, 2)
 
 
-# Home Page
+# ==========================================
+# HOME PAGE
+# ==========================================
+
 @app.route("/")
 def home():
     return render_template("index.html")
 
 
-# Admin Login
+# ==========================================
+# CITIZEN REGISTRATION
+# ==========================================
+
+@app.route("/citizen/register", methods=["GET", "POST"])
+def citizen_register():
+
+    if "citizen_id" in session:
+        return redirect(url_for("citizen_dashboard"))
+
+    error = None
+
+    if request.method == "POST":
+
+        full_name = request.form.get(
+            "full_name", ""
+        ).strip()
+
+        email = request.form.get(
+            "email", ""
+        ).strip().lower()
+
+        phone = request.form.get(
+            "phone", ""
+        ).strip()
+
+        password = request.form.get("password", "")
+        confirm_password = request.form.get(
+            "confirm_password", ""
+        )
+
+        if not all([
+            full_name, email, phone,
+            password, confirm_password
+        ]):
+            error = "Please fill in all fields."
+
+        elif not re.match(
+            r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$",
+            email
+        ):
+            error = "Please enter a valid email address."
+
+        elif len(password) < 8:
+            error = "Password must contain at least 8 characters."
+
+        elif password != confirm_password:
+            error = "Passwords do not match."
+
+        else:
+
+            conn = get_db_connection()
+
+            existing = conn.execute("""
+                SELECT id FROM citizens
+                WHERE email = ? OR phone = ?
+            """, (email, phone)).fetchone()
+
+            if existing:
+                error = "Email or phone number already registered."
+
+            else:
+
+                password_hash = generate_password_hash(password)
+
+                try:
+                    conn.execute("""
+                        INSERT INTO citizens (
+                            full_name, email, phone,
+                            password_hash, created_at
+                        )
+                        VALUES (?, ?, ?, ?, ?)
+                    """, (
+                        full_name,
+                        email,
+                        phone,
+                        password_hash,
+                        datetime.now().strftime(
+                            "%Y-%m-%d %H:%M:%S"
+                        )
+                    ))
+
+                    conn.commit()
+                    conn.close()
+
+                    flash(
+                        "Registration successful. Please login.",
+                        "success"
+                    )
+
+                    return redirect(url_for("citizen_login"))
+
+                except sqlite3.IntegrityError:
+                    error = "Email or phone number already exists."
+
+            conn.close()
+
+    return render_template(
+        "citizen_register.html",
+        error=error
+    )
+
+
+# ==========================================
+# CITIZEN LOGIN
+# ==========================================
+
+@app.route("/citizen/login", methods=["GET", "POST"])
+def citizen_login():
+
+    if "citizen_id" in session:
+        return redirect(url_for("citizen_dashboard"))
+
+    error = None
+
+    if request.method == "POST":
+
+        email = request.form.get(
+            "email", ""
+        ).strip().lower()
+
+        password = request.form.get("password", "")
+
+        conn = get_db_connection()
+
+        citizen = conn.execute("""
+            SELECT * FROM citizens
+            WHERE email = ?
+        """, (email,)).fetchone()
+
+        conn.close()
+
+        if citizen and check_password_hash(
+            citizen["password_hash"], password
+        ):
+
+            session.clear()
+
+            session["citizen_id"] = citizen["id"]
+            session["citizen_name"] = citizen["full_name"]
+
+            return redirect(url_for("citizen_dashboard"))
+
+        error = "Invalid email or password."
+
+    return render_template(
+        "citizen_login.html",
+        error=error
+    )
+
+
+# ==========================================
+# CITIZEN LOGOUT
+# ==========================================
+
+@app.route("/citizen/logout")
+@citizen_required
+def citizen_logout():
+
+    session.clear()
+
+    flash("You have been logged out.", "success")
+
+    return redirect(url_for("citizen_login"))
+
+
+# ==========================================
+# CITIZEN DASHBOARD
+# ==========================================
+
+@app.route("/citizen/dashboard")
+@citizen_required
+def citizen_dashboard():
+
+    conn = get_db_connection()
+
+    citizen_id = session["citizen_id"]
+
+    total = conn.execute("""
+        SELECT COUNT(*) FROM complaints
+        WHERE citizen_id = ?
+    """, (citizen_id,)).fetchone()[0]
+
+    pending = conn.execute("""
+        SELECT COUNT(*) FROM complaints
+        WHERE citizen_id = ?
+        AND status != 'Resolved'
+    """, (citizen_id,)).fetchone()[0]
+
+    resolved = conn.execute("""
+        SELECT COUNT(*) FROM complaints
+        WHERE citizen_id = ?
+        AND status = 'Resolved'
+    """, (citizen_id,)).fetchone()[0]
+
+    complaints = conn.execute("""
+        SELECT * FROM complaints
+        WHERE citizen_id = ?
+        ORDER BY id DESC
+    """, (citizen_id,)).fetchall()
+
+    conn.close()
+
+    return render_template(
+        "citizen_dashboard.html",
+        total=total,
+        pending=pending,
+        resolved=resolved,
+        complaints=complaints
+    )
+
+
+# ==========================================
+# ADMIN LOGIN
+# ==========================================
+
 @app.route("/admin/login", methods=["GET", "POST"])
 def admin_login():
 
@@ -246,7 +518,10 @@ def admin_login():
 
     if request.method == "POST":
 
-        username = request.form.get("username", "").strip()
+        username = request.form.get(
+            "username", ""
+        ).strip()
+
         password = request.form.get("password", "")
 
         conn = get_db_connection()
@@ -263,6 +538,7 @@ def admin_login():
         ):
 
             session.clear()
+
             session["admin_id"] = admin["id"]
             session["admin_username"] = admin["username"]
 
@@ -276,7 +552,10 @@ def admin_login():
     )
 
 
-# Admin Logout
+# ==========================================
+# ADMIN LOGOUT
+# ==========================================
+
 @app.route("/admin/logout")
 @login_required
 def admin_logout():
@@ -286,16 +565,30 @@ def admin_logout():
     return redirect(url_for("admin_login"))
 
 
-# Submit Complaint
+# ==========================================
+# SUBMIT COMPLAINT
+# ==========================================
+
 @app.route("/submit", methods=["GET", "POST"])
 def submit_complaint():
 
     if request.method == "POST":
 
-        name = request.form.get("name")
-        category = request.form.get("category")
-        location = request.form.get("location")
-        description = request.form.get("description")
+        name = request.form.get(
+            "name", ""
+        ).strip()
+
+        category = request.form.get(
+            "category", ""
+        ).strip()
+
+        location = request.form.get(
+            "location", ""
+        ).strip()
+
+        description = request.form.get(
+            "description", ""
+        ).strip()
 
         if not all([name, category, location, description]):
             return "Please fill in all required fields!", 400
@@ -333,17 +626,22 @@ def submit_complaint():
             filename = str(uuid.uuid4()) + extension
 
             evidence.save(
-                os.path.join(app.config["UPLOAD_FOLDER"], filename)
+                os.path.join(
+                    app.config["UPLOAD_FOLDER"],
+                    filename
+                )
             )
 
         # Generate Complaint ID
         complaint_id = "CL-" + uuid.uuid4().hex[:8].upper()
 
+        # Attach complaint to logged-in citizen, if any
+        citizen_id = session.get("citizen_id")
+
         conn = get_db_connection()
 
         conn.execute("""
-            INSERT INTO complaints
-            (
+            INSERT INTO complaints (
                 complaint_id,
                 name,
                 category,
@@ -354,9 +652,10 @@ def submit_complaint():
                 evidence,
                 duplicate_of,
                 duplicate_score,
-                created_at
+                created_at,
+                citizen_id
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             complaint_id,
             name,
@@ -368,7 +667,8 @@ def submit_complaint():
             filename,
             duplicate_of,
             duplicate_score,
-            datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            citizen_id
         ))
 
         conn.commit()
@@ -392,7 +692,34 @@ def submit_complaint():
     return render_template("submit_complaint.html")
 
 
-# Admin Dashboard with Analytics
+# ==========================================
+# MY COMPLAINTS
+# ==========================================
+
+@app.route("/citizen/my-complaints")
+@citizen_required
+def my_complaints():
+
+    conn = get_db_connection()
+
+    complaints = conn.execute("""
+        SELECT * FROM complaints
+        WHERE citizen_id = ?
+        ORDER BY id DESC
+    """, (session["citizen_id"],)).fetchall()
+
+    conn.close()
+
+    return render_template(
+        "my_complaints.html",
+        complaints=complaints
+    )
+
+
+# ==========================================
+# ADMIN DASHBOARD WITH ANALYTICS
+# ==========================================
+
 @app.route("/admin")
 @login_required
 def admin_dashboard():
@@ -462,8 +789,14 @@ def admin_dashboard():
     )
 
 
-# Update Complaint Status
-@app.route("/update_status/<int:complaint_id>", methods=["POST"])
+# ==========================================
+# UPDATE COMPLAINT STATUS
+# ==========================================
+
+@app.route(
+    "/update_status/<int:complaint_id>",
+    methods=["POST"]
+)
 @login_required
 def update_status(complaint_id):
 
@@ -491,7 +824,10 @@ def update_status(complaint_id):
     return redirect(url_for("admin_dashboard"))
 
 
-# Track Complaint
+# ==========================================
+# TRACK COMPLAINT
+# ==========================================
+
 @app.route("/track", methods=["GET", "POST"])
 def track_complaint():
 
@@ -506,13 +842,10 @@ def track_complaint():
 
         conn = get_db_connection()
 
-        complaint = conn.execute(
-            """
+        complaint = conn.execute("""
             SELECT * FROM complaints
             WHERE complaint_id = ?
-            """,
-            (complaint_id,)
-        ).fetchone()
+        """, (complaint_id,)).fetchone()
 
         conn.close()
 
@@ -529,7 +862,12 @@ def track_complaint():
     )
 
 
-# Run Application
+# ==========================================
+# RUN APPLICATION
+# ==========================================
+
 if __name__ == "__main__":
+
     init_db()
+
     app.run(debug=True)
