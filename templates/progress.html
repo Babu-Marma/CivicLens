@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Complaint {{ c.complaint_id }} | CivicLens</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .wrap { max-width: 640px; margin: 40px auto; padding: 0 20px; }
+        .card { background: #fff; border-radius: 12px; box-shadow: 0 2px 10px #00000014; border-left: 4px solid #176b55; padding: 12px 16px; margin: 10px 0; }
+        .details p { margin: 6px 0; }
+        .wrap input, .wrap select, .wrap button { display: block; width: 100%; padding: 10px; margin: 8px 0; box-sizing: border-box; }
+        .wrap button { background: #176b55; color: #fff; border: 0; border-radius: 6px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <main class="wrap">
+        <a href="/">← Back to CivicLens</a>
+        <h1>Complaint {{ c.complaint_id }}</h1>
+        <p>{{ c.category }} · Status: <strong>{{ c.status }}</strong></p>
+
+        {% if can_view_details %}
+            <div class="card details">
+                <p><strong>Complainant Name:</strong> {{ c.name }}</p>
+                <p><strong>Location:</strong> {{ c.location }}</p>
+                <p><strong>Description:</strong> {{ c.description }}</p>
+                <p><strong>Submitted:</strong> {{ c.created_at }}</p>
+            </div>
+        {% else %}
+            <div class="card">
+                <p><strong>Submitted:</strong> {{ c.created_at }}</p>
+                <p>🔒 Personal details and description are hidden for privacy. Please <a href="/citizen/login">login as the owner</a> or <a href="/admin/login">admin</a> to view them.</p>
+            </div>
+        {% endif %}
+
+        <h2>Progress updates</h2>
+        {% for u in updates %}
+            <div class="card">{{ u.note }}<br><small>{{ u.at }}</small></div>
+        {% else %}
+            <p>No updates yet. Check back after an officer reviews this complaint.</p>
+        {% endfor %}
+
+        {% if admin %}
+            <form method="post">
+                <input type="hidden" name="csrf" value="{{ token }}">
+                <label>Public update (no personal details)
+                    <input name="note" maxlength="300" required>
+                </label>
+                <button>Post update</button>
+            </form>
+        {% elif can_rate and not rated %}
+            <form method="post">
+                <input type="hidden" name="csrf" value="{{ token }}">
+                <label>How well was it solved?
+                    <select name="rating">
+                        <option value="5">5, fully solved</option>
+                        <option value="4">4</option>
+                        <option value="3">3</option>
+                        <option value="2">2</option>
+                        <option value="1">1, not solved</option>
+                    </select>
+                </label>
+                <label>Comment
+                    <input name="comment" maxlength="300">
+                </label>
+                <button>Send feedback</button>
+            </form>
+        {% elif rated %}
+            <p>Feedback received: {{ rated[0].rating }}/5.</p>
+        {% endif %}
+    </main>
+</body>
+</html>

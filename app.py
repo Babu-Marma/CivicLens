@@ -14,6 +14,7 @@ import re
 import logging
 from difflib import SequenceMatcher
 from datetime import datetime
+from features import init_features, translate
 
 
 # =========================================================
@@ -205,6 +206,9 @@ def normalize_text(text):
 
 
 def calculate_similarity(text1, text2):
+    text1 = translate(text1)
+    text2 = translate(text2)
+
     text1 = normalize_text(text1)
     text2 = normalize_text(text2)
 
@@ -591,17 +595,14 @@ def submit_complaint():
     finally:
         conn.close()
 
-    result = (
-        f"Complaint submitted successfully! Your ID: {complaint_id} | "
-        f"AI Category: {ai_category} | Priority: {priority}"
+    return render_template(
+        "submit_success.html",
+        complaint_id=complaint_id,
+        category=ai_category or category,
+        priority=priority or "Medium",
+        duplicate_of=duplicate_of,
+        duplicate_score=duplicate_score
     )
-    if duplicate_of:
-        result += (
-            f" | Potential Duplicate: {duplicate_of}"
-            f" | Similarity: {duplicate_score}%"
-        )
-
-    return result
 
 
 # =========================================================
@@ -740,13 +741,14 @@ def audit_logs():
 
 
 # =========================================================
-# PUBLIC COMPLAINT TRACKING
+# PUBLIC COMPLAINT TRACKING (PRIVACY-BY-DESIGN)
 # =========================================================
 
 @app.route("/track", methods=["GET", "POST"])
 def track_complaint():
     complaint = None
     message = None
+    can_view_details = False
 
     if request.method == "POST":
         complaint_id = request.form.get(
@@ -758,11 +760,10 @@ def track_complaint():
         else:
             conn = get_db_connection()
             try:
-                # Do not expose citizen name, phone, evidence or description
-                # on the public tracking page.
                 complaint = conn.execute("""
-                    SELECT complaint_id, category, ai_category,
-                           priority, status, created_at
+                    SELECT complaint_id, name, category, ai_category,
+                           location, description, evidence,
+                           priority, status, created_at, citizen_id
                     FROM complaints
                     WHERE complaint_id = ?
                 """, (complaint_id,)).fetchone()
@@ -773,11 +774,19 @@ def track_complaint():
                 message = (
                     "No complaint found. Please check your Complaint ID."
                 )
+            else:
+                is_admin = "admin_id" in session
+                is_owner = (
+                    complaint["citizen_id"] is not None
+                    and session.get("citizen_id") == complaint["citizen_id"]
+                )
+                can_view_details = is_admin or is_owner
 
     return render_template(
         "track_complaint.html",
         complaint=complaint,
-        message=message
+        message=message,
+        can_view_details=can_view_details
     )
 
 
@@ -801,6 +810,7 @@ def page_not_found(_error):
 
 if __name__ == "__main__":
     init_db()
+    init_features(app, get_db_connection, login_required)
     app.run(
         debug=os.environ.get("FLASK_DEBUG", "0") == "1"
     )

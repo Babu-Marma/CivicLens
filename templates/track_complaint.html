@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -32,8 +31,6 @@
             --border: #e5ebf2;
             --white: #ffffff;
         }
-
-        /* Navigation */
 
         .navbar {
             height: 76px;
@@ -91,8 +88,6 @@
             border-radius: 8px;
         }
 
-        /* Hero */
-
         .hero {
             background: var(--navy);
             padding: 65px 20px 105px;
@@ -149,8 +144,6 @@
             font-size: 15px;
             line-height: 1.7;
         }
-
-        /* Main Search */
 
         .main-container {
             max-width: 1000px;
@@ -227,8 +220,6 @@
             background: #fff0ee;
             font-size: 14px;
         }
-
-        /* Result */
 
         .result-card {
             margin-top: 25px;
@@ -335,7 +326,15 @@
             color: #43546a;
         }
 
-        /* Progress */
+        .description a {
+            color: var(--teal);
+            font-weight: 700;
+            text-decoration: none;
+        }
+
+        .description a:hover {
+            text-decoration: underline;
+        }
 
         .progress-section {
             padding: 28px 30px 35px;
@@ -409,8 +408,6 @@
             margin-top: 5px;
         }
 
-        /* Evidence */
-
         .evidence-section {
             padding: 0 30px 30px;
         }
@@ -427,7 +424,21 @@
             border: 1px solid var(--border);
         }
 
-        /* Footer */
+        .timeline-link-wrap {
+            padding: 0 30px 28px;
+        }
+
+        .timeline-link {
+            display: inline-block;
+            color: var(--teal);
+            font-weight: 700;
+            font-size: 14px;
+            text-decoration: none;
+        }
+
+        .timeline-link:hover {
+            text-decoration: underline;
+        }
 
         footer {
             text-align: center;
@@ -506,7 +517,8 @@
                 top: 13px;
             }
 
-            .evidence-section {
+            .evidence-section,
+            .timeline-link-wrap {
                 padding: 0 18px 25px;
             }
         }
@@ -585,7 +597,13 @@
 
                     <div class="detail-item">
                         <span>COMPLAINANT NAME</span>
-                        <strong>{{ complaint['name'] }}</strong>
+                        <strong>
+                            {% if can_view_details %}
+                                {{ complaint['name'] }}
+                            {% else %}
+                                Hidden (Privacy Protected)
+                            {% endif %}
+                        </strong>
                     </div>
 
                     <div class="detail-item">
@@ -595,7 +613,13 @@
 
                     <div class="detail-item">
                         <span>LOCATION</span>
-                        <strong>{{ complaint['location'] }}</strong>
+                        <strong>
+                            {% if can_view_details %}
+                                {{ complaint['location'] }}
+                            {% else %}
+                                Hidden (Login as owner/admin)
+                            {% endif %}
+                        </strong>
                     </div>
 
                     <div class="detail-item">
@@ -607,7 +631,11 @@
 
                 <div class="description">
                     <span>COMPLAINT DESCRIPTION</span>
-                    <p>{{ complaint['description'] }}</p>
+                    {% if can_view_details %}
+                        <p>{{ complaint['description'] }}</p>
+                    {% else %}
+                        <p>🔒 Personal details, location, description, and evidence are hidden on the public tracking page. Please <a href="/citizen/login">login as the owner</a> or <a href="/admin/login">admin</a> to view full details.</p>
+                    {% endif %}
                 </div>
 
                 <div class="progress-section">
@@ -642,7 +670,7 @@
                     </div>
                 </div>
 
-                {% if complaint['evidence'] %}
+                {% if can_view_details and complaint['evidence'] %}
                     <div class="evidence-section">
                         <h3>Supporting Evidence</h3>
 
@@ -652,6 +680,12 @@
                         >
                     </div>
                 {% endif %}
+
+                <div class="timeline-link-wrap">
+                    <a class="timeline-link" href="/progress/{{ complaint['complaint_id'] }}">
+                        View Full Timeline &amp; Feedback →
+                    </a>
+                </div>
 
             </section>
 
