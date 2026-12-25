@@ -43,9 +43,9 @@ def classify_complaint(description):
     return best if scores[best] else "General"
 
 def assess_priority(description):
-if detect_emergency(description):
-    return "High"
-  tokens = _tokens(description)
+    if detect_emergency(description):
+        return "High"
+    tokens = _tokens(description)
     for level, words in (("High", HIGH), ("Medium", MEDIUM)):
         if any(_match(t, words) for t in tokens):
             return level

@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -17,9 +16,13 @@
 
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% for category, message in messages %}
-                <p>{{ message }}</p>
+                <p class="{{ category }}">{{ message }}</p>
             {% endfor %}
         {% endwith %}
+
+        {% if error %}
+            <p class="error">{{ error }}</p>
+        {% endif %}
 
         <form method="POST" action="{{ url_for('citizen_register') }}">
 
