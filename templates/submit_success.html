@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Complaint Submitted | CivicLens</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        :root {
+            --navy: #102b46;
+            --teal: #176b55;
+            --bg: #f4f7fb;
+            --border: #e5ebf2;
+            --muted: #64748b;
+        }
+        body {
+            background: var(--bg);
+            color: var(--navy);
+            font-family: system-ui, -apple-system, sans-serif;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .card {
+            background: #fff;
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            max-width: 520px;
+            width: 100%;
+            padding: 36px 30px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(16,43,70,0.08);
+        }
+        .icon {
+            width: 60px;
+            height: 60px;
+            background: #dcfce7;
+            color: #15803d;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 30px;
+            margin-bottom: 16px;
+        }
+        h1 { margin: 0 0 8px; font-size: 24px; }
+        .sub { color: var(--muted); font-size: 14px; margin: 0 0 24px; }
+        .id-box {
+            background: #eef6f4;
+            border: 1px dashed #176b55;
+            border-radius: 10px;
+            padding: 14px;
+            margin-bottom: 20px;
+        }
+        .id-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; }
+        .id-row { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 6px; }
+        .id-val { font-size: 22px; font-weight: 800; color: var(--teal); letter-spacing: 0.03em; }
+        .copy-btn {
+            background: var(--navy);
+            color: #fff;
+            border: 0;
+            border-radius: 6px;
+            padding: 5px 10px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        .meta-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 22px;
+            text-align: center;
+        }
+        .meta-item {
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px;
+        }
+        .meta-item small { display: block; color: var(--muted); font-size: 11px; text-transform: uppercase; font-weight: 700; }
+        .meta-item span { display: block; font-size: 14px; font-weight: 700; margin-top: 4px; }
+        .p-high { color: #b91c1c; }
+        .p-medium { color: #92400e; }
+        .p-low { color: #166534; }
+        .note {
+            background: #f8fafc;
+            border-left: 3px solid var(--teal);
+            text-align: left;
+            padding: 12px 14px;
+            border-radius: 6px;
+            font-size: 13px;
+            color: #334155;
+            margin-bottom: 24px;
+        }
+        .actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+        .btn {
+            padding: 11px 18px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 700;
+            font-size: 14px;
+        }
+        .btn-primary { background: var(--teal); color: #fff; }
+        .btn-secondary { background: #e2e8f0; color: var(--navy); }
+    </style>
+</head>
+<body>
+    <main class="card">
+        <div class="icon">✓</div>
+        <h1>Complaint Submitted!</h1>
+        <p class="sub">Save your Tracking ID to check progress and status updates.</p>
+
+        <div class="id-box">
+            <div class="id-label">Your Tracking ID</div>
+            <div class="id-row">
+                <span class="id-val" id="cid">{{ complaint_id }}</span>
+                <button class="copy-btn" onclick="copyId(this)">Copy</button>
+            </div>
+        </div>
+
+        <div class="meta-grid">
+            <div class="meta-item">
+                <small>Category</small>
+                <span>{{ category }}</span>
+            </div>
+            <div class="meta-item">
+                <small>Priority</small>
+                <span class="{% if priority == 'High' %}p-high{% elif priority == 'Medium' %}p-medium{% else %}p-low{% endif %}">
+                    {{ priority }}
+                </span>
+            </div>
+            <div class="meta-item">
+                <small>Target Time</small>
+                <span>
+                    {% if priority == 'High' %}2 days{% elif priority == 'Medium' %}7 days{% else %}14 days{% endif %}
+                </span>
+            </div>
+        </div>
+
+        <div class="note">
+            <strong>Privacy protected:</strong> Only your Tracking ID, status, and public updates are visible publicly. Personal details stay hidden from other visitors.
+        </div>
+
+        <div class="actions">
+            <a href="/progress/{{ complaint_id }}" class="btn btn-primary">Track Timeline →</a>
+            <a href="/" class="btn btn-secondary">Back to Home</a>
+        </div>
+    </main>
+
+    <script>
+        function copyId(btn) {
+            const text = document.getElementById('cid').innerText;
+            navigator.clipboard.writeText(text).then(() => {
+                btn.innerText = 'Copied!';
+                setTimeout(() => btn.innerText = 'Copy', 1500);
+            });
+        }
+    </script>
+</body>
+</html>
