@@ -1,56 +1,59 @@
-from flask import (
-    Flask, render_template, request, redirect,
-    url_for, session, flash, abort
-)
-from werkzeug.utils import secure_filename
-from werkzeug.security import generate_password_hash, check_password_hash
+from datetime import datetime, timedelta
+from difflib import SequenceMatcher
 from functools import wraps
-from ai.classifier import classify_complaint, assess_priority, detect_emergency
-
+import logging
 import os
+import re
 import sqlite3
 import uuid
-import re
-import logging
-from difflib import SequenceMatcher
-from datetime import datetime
+
+from flask import (
+    Flask,
+    abort,
+    flash,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
+from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.utils import secure_filename
+
+from ai.classifier import assess_priority, classify_complaint, detect_emergency
 from features import init_features, translate
-from datetime import datetime, timedelta
 
-
-# =========================================================
 # APPLICATION & SECURITY CONFIGURATION
-# =========================================================
-
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 UPLOAD_FOLDER = os.path.join(BASE_DIR, "static", "uploads")
 DATABASE = os.path.join(BASE_DIR, "database", "civiclens.db")
-
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 os.makedirs(os.path.dirname(DATABASE), exist_ok=True)
 
 app = Flask(__name__)
-
 # Set SECRET_KEY in the terminal/environment before deployment.
 # The fallback is only for local demonstration.
 app.secret_key = os.environ.get(
     "SECRET_KEY",
-    "LOCAL-DEMO-ONLY-change-this-before-deployment"
+    "LOCAL-DEMO-ONLY-change-this-before-deployment",
 )
-
 app.config.update(
     UPLOAD_FOLDER=UPLOAD_FOLDER,
-    MAX_CONTENT_LENGTH=5 * 1024 * 1024,  # Maximum request size: 5 MB
+    MAX_CONTENT_LENGTH=5 * 1024 * 1024,
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
-    # Enable this only when the site is served over HTTPS.
-    SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "0") == "1"
+    SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "0") == "1",
 )
 
 ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 ALLOWED_CATEGORIES = {
-    "Water Supply", "Electricity", "Road & Transport",
-    "Sanitation", "Public Safety", "Healthcare", "General"
+    "Water Supply",
+    "Electricity",
+    "Road & Transport",
+    "Sanitation",
+    "Public Safety",
+    "Healthcare",
+    "General",
 }
 ALLOWED_STATUSES = {"Submitted", "In Progress", "Resolved"}
 
@@ -69,10 +72,7 @@ def get_db_connection():
     return conn
 
 
-# =========================================================
 # AUTHORIZATION DECORATORS
-# =========================================================
-
 def login_required(function):
     @wraps(function)
     def wrapper(*args, **kwargs):
@@ -103,10 +103,7 @@ def officer_required(function):
     return wrapper
 
 
-# =========================================================
 # DATABASE INITIALIZATION & SAFE MIGRATIONS
-# =========================================================
-
 def init_db():
     conn = get_db_connection()
     try:
@@ -125,15 +122,20 @@ def init_db():
                 priority TEXT,
                 duplicate_of TEXT,
                 duplicate_score REAL DEFAULT 0,
-                citizen_id INTEGER
+                citizen_id INTEGER,
+                is_emergency INTEGER DEFAULT 0,
+                deadline_at TEXT,
+                escalation_required INTEGER DEFAULT 0,
+                escalated_at TEXT,
+                escalated_to TEXT,
+                common_issue_id INTEGER
             )
         """)
 
         complaint_columns = {
-            row["name"] for row in
-            conn.execute("PRAGMA table_info(complaints)").fetchall()
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(complaints)").fetchall()
         }
-
         migrations = {
             "ai_category": "ALTER TABLE complaints ADD COLUMN ai_category TEXT",
             "priority": "ALTER TABLE complaints ADD COLUMN priority TEXT",
@@ -145,9 +147,8 @@ def init_db():
             "escalation_required": "ALTER TABLE complaints ADD COLUMN escalation_required INTEGER DEFAULT 0",
             "escalated_at": "ALTER TABLE complaints ADD COLUMN escalated_at TEXT",
             "escalated_to": "ALTER TABLE complaints ADD COLUMN escalated_to TEXT",
-            "common_issue_id": "ALTER TABLE complaints ADD COLUMN common_issue_id INTEGER"
+            "common_issue_id": "ALTER TABLE complaints ADD COLUMN common_issue_id INTEGER",
         }
-
         for column, sql in migrations.items():
             if column not in complaint_columns:
                 conn.execute(sql)
@@ -162,7 +163,6 @@ def init_db():
                 created_at TEXT
             )
         """)
-
         conn.execute("""
             CREATE TABLE IF NOT EXISTS admins (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -171,7 +171,6 @@ def init_db():
                 created_at TEXT
             )
         """)
-
         conn.execute("""
             CREATE TABLE IF NOT EXISTS audit_logs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -183,7 +182,6 @@ def init_db():
                 changed_at TEXT
             )
         """)
-
         conn.execute("""
             CREATE TABLE IF NOT EXISTS common_issues (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -198,7 +196,6 @@ def init_db():
                 updated_at TEXT
             )
         """)
-
         conn.execute("""
             CREATE TABLE IF NOT EXISTS complaint_group_members (
                 complaint_id TEXT NOT NULL,
@@ -208,7 +205,6 @@ def init_db():
                 FOREIGN KEY (common_issue_id) REFERENCES common_issues(id)
             )
         """)
-
         conn.execute("""
             CREATE TABLE IF NOT EXISTS complaint_actions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -220,7 +216,6 @@ def init_db():
                 created_at TEXT
             )
         """)
-
         conn.execute("""
             CREATE TABLE IF NOT EXISTS deadline_rules (
                 priority TEXT PRIMARY KEY,
@@ -228,7 +223,6 @@ def init_db():
                 escalation_hours INTEGER NOT NULL
             )
         """)
-
         conn.execute("""
             CREATE TABLE IF NOT EXISTS officers (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -240,7 +234,6 @@ def init_db():
                 created_at TEXT
             )
         """)
-
         conn.execute("""
             CREATE TABLE IF NOT EXISTS complaint_tasks (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -257,7 +250,6 @@ def init_db():
                 FOREIGN KEY (officer_id) REFERENCES officers(id)
             )
         """)
-
         conn.execute("""
             CREATE TABLE IF NOT EXISTS task_history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -270,58 +262,57 @@ def init_db():
                 created_at TEXT
             )
         """)
-
         conn.execute("""
             INSERT OR IGNORE INTO deadline_rules
             (priority, deadline_hours, escalation_hours)
             VALUES
-                ('High', 24, 48),
-                ('Medium', 72, 168),
-                ('Low', 168, 336)
+            ('High', 24, 48),
+            ('Medium', 72, 168),
+            ('Low', 168, 336)
         """)
 
-        admin_count = conn.execute(
-            "SELECT COUNT(*) FROM admins"
-        ).fetchone()[0]
-
+        admin_count = conn.execute("SELECT COUNT(*) FROM admins").fetchone()[0]
         if admin_count == 0:
             default_username = os.environ.get("ADMIN_USERNAME", "admin")
             default_password = os.environ.get("ADMIN_PASSWORD", "CivicLens@2026")
-
-            conn.execute("""
+            conn.execute(
+                """
                 INSERT INTO admins (username, password_hash, created_at)
                 VALUES (?, ?, ?)
-            """, (
-                default_username,
-                generate_password_hash(default_password),
-                current_timestamp()
-            ))
-            logger.warning(
-                "Created default demo admin. Change its password before deployment."
+                """,
+                (
+                    default_username,
+                    generate_password_hash(default_password),
+                    current_timestamp(),
+                ),
             )
+            logger.warning("Created default demo admin. Change its password before deployment.")
 
         demo_password = os.environ.get("DEMO_OFFICER_PASSWORD", "Officer@2026")
         demo_officers = [
-            ("officer1", "Demo Roads Officer", "Roads & Transport"),
-            ("officer2", "Demo Utilities Officer", "Water & Electricity")
+            ("officer1", "Demo Roads Officer", "Road & Transport"),
+            ("officer2", "Demo Utilities Officer", "Water Supply"),
         ]
         for username, full_name, department in demo_officers:
             existing = conn.execute(
                 "SELECT id FROM officers WHERE username = ?",
-                (username,)
+                (username,),
             ).fetchone()
             if existing is None:
-                conn.execute("""
+                conn.execute(
+                    """
                     INSERT INTO officers
                     (username, full_name, department, password_hash, active, created_at)
                     VALUES (?, ?, ?, ?, 1, ?)
-                """, (
-                    username,
-                    full_name,
-                    department,
-                    generate_password_hash(demo_password),
-                    current_timestamp()
-                ))
+                    """,
+                    (
+                        username,
+                        full_name,
+                        department,
+                        generate_password_hash(demo_password),
+                        current_timestamp(),
+                    ),
+                )
                 logger.warning("Created demo officer account: %s", username)
 
         conn.commit()
@@ -333,7 +324,6 @@ def init_db():
         conn.close()
 
 
-# Run safe migrations whenever the application starts.
 init_db()
 
 
@@ -342,19 +332,23 @@ def log_complaint_action(complaint_id, action_type, details="", conn=None):
     if own_connection:
         conn = get_db_connection()
     try:
-        conn.execute("""
+        conn.execute(
+            """
             INSERT INTO complaint_actions
             (complaint_id, action_type, details, actor_id, actor_name, created_at)
             VALUES (?, ?, ?, ?, ?, ?)
-        """, (
-            complaint_id,
-            action_type,
-            details,
-            session.get("admin_id"),
-            session.get("admin_username"),
-            current_timestamp()
-        ))
-        conn.commit() if own_connection else None
+            """,
+            (
+                complaint_id,
+                action_type,
+                details,
+                session.get("admin_id"),
+                session.get("admin_username"),
+                current_timestamp(),
+            ),
+        )
+        if own_connection:
+            conn.commit()
     finally:
         if own_connection:
             conn.close()
@@ -365,23 +359,24 @@ def get_deadline_rule(priority):
     try:
         rule = conn.execute(
             "SELECT * FROM deadline_rules WHERE priority = ?",
-            (priority,)
+            (priority,),
         ).fetchone()
         if rule is None:
             rule = conn.execute(
                 "SELECT * FROM deadline_rules WHERE priority = 'Medium'"
             ).fetchone()
-        return dict(rule) if rule else {
-            "deadline_hours": 72,
-            "escalation_hours": 168
-        }
+        return dict(rule) if rule else {"deadline_hours": 72, "escalation_hours": 168}
     finally:
         conn.close()
 
 
 def calculate_deadline(priority, created_at=None):
     rule = get_deadline_rule(priority)
-    start = datetime.strptime(created_at, "%Y-%m-%d %H:%M:%S") if created_at else datetime.now()
+    start = (
+        datetime.strptime(created_at, "%Y-%m-%d %H:%M:%S")
+        if created_at
+        else datetime.now()
+    )
     return (start + timedelta(hours=rule["deadline_hours"])).strftime("%Y-%m-%d %H:%M:%S")
 
 
@@ -390,7 +385,10 @@ def is_long_pending(complaint):
         return False
     deadline = complaint["deadline_at"]
     if deadline:
-        return datetime.now() >= datetime.strptime(deadline, "%Y-%m-%d %H:%M:%S")
+        try:
+            return datetime.now() >= datetime.strptime(deadline, "%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            return False
     created_at = complaint["created_at"]
     if not created_at:
         return False
@@ -406,73 +404,95 @@ def update_accountability(complaints, conn):
     now = datetime.now()
     today = now.strftime("%Y-%m-%d")
     task_rows = conn.execute("""
-        SELECT ct.*, c.status AS complaint_status
+        SELECT c.*,
+               c.status AS complaint_status,
+               ct.id AS task_id,
+               ct.task_deadline AS task_deadline,
+               ct.status AS task_status
         FROM complaint_tasks ct
         JOIN complaints c ON c.complaint_id = ct.complaint_id
         WHERE ct.status != 'Completed'
     """).fetchall()
+
     for task in task_rows:
-        try:
-            task_deadline = datetime.strptime(
-                task["task_deadline"].replace("T", " "),
-                "%Y-%m-%d %H:%M"
-            )
-        except (TypeError, ValueError):
+        raw_deadline = task["task_deadline"]
+        if not raw_deadline:
+            continue
+
+        task_deadline = None
+        for fmt in ("%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S"):
             try:
-                task_deadline = datetime.strptime(
-                    task["task_deadline"], "%Y-%m-%d %H:%M:%S"
-                )
+                task_deadline = datetime.strptime(str(raw_deadline).strip(), fmt)
+                break
             except (TypeError, ValueError):
                 continue
+        if task_deadline is None:
+            continue
+
         if now >= task_deadline:
-            existing = conn.execute("""
+            existing = conn.execute(
+                """
                 SELECT id FROM complaint_actions
                 WHERE complaint_id = ? AND action_type = 'Task Deadline Warning'
-                  AND substr(created_at, 1, 10) = ?
-            """, (task["complaint_id"], today)).fetchone()
+                AND substr(created_at, 1, 10) = ?
+                """,
+                (task["complaint_id"], today),
+            ).fetchone()
             if existing is None:
-                conn.execute("""
+                conn.execute(
+                    """
                     INSERT INTO complaint_actions
                     (complaint_id, action_type, details, actor_id, actor_name, created_at)
                     VALUES (?, 'Task Deadline Warning', ?, NULL, 'System', ?)
-                """, (
-                    task["complaint_id"],
-                    f"Assigned task deadline exceeded: {task['task_deadline']}",
-                    current_timestamp()
-                ))
-                conn.execute("""
-                    UPDATE complaints
-                    SET escalation_required = 1
-                    WHERE complaint_id = ?
-                """, (task["complaint_id"],))
-                conn.execute("""
+                    """,
+                    (
+                        task["complaint_id"],
+                        f"Assigned task deadline exceeded: {raw_deadline}",
+                        current_timestamp(),
+                    ),
+                )
+                conn.execute(
+                    "UPDATE complaints SET escalation_required = 1 WHERE complaint_id = ?",
+                    (task["complaint_id"],),
+                )
+                conn.execute(
+                    """
                     INSERT INTO task_history
                     (complaint_id, task_id, action_type, details, actor_id, actor_name, created_at)
                     VALUES (?, ?, 'Deadline Warning', ?, NULL, 'System', ?)
-                """, (
-                    task["complaint_id"],
-                    task["id"],
-                    "Task deadline exceeded",
-                    current_timestamp()
-                ))
+                    """,
+                    (
+                        task["complaint_id"],
+                        task["task_id"],
+                        "Task deadline exceeded",
+                        current_timestamp(),
+                    ),
+                )
+
     for complaint in complaints:
         if complaint["status"] in ("Submitted", "In Progress"):
             if is_long_pending(complaint):
-                existing_reminder = conn.execute("""
+                existing_reminder = conn.execute(
+                    """
                     SELECT id FROM complaint_actions
                     WHERE complaint_id = ? AND action_type = 'Reminder'
-                      AND substr(created_at, 1, 10) = ?
-                """, (complaint["complaint_id"], today)).fetchone()
+                    AND substr(created_at, 1, 10) = ?
+                    """,
+                    (complaint["complaint_id"], today),
+                ).fetchone()
                 if existing_reminder is None:
-                    conn.execute("""
+                    conn.execute(
+                        """
                         INSERT INTO complaint_actions
                         (complaint_id, action_type, details, actor_id, actor_name, created_at)
                         VALUES (?, 'Reminder', ?, NULL, 'System', ?)
-                    """, (
-                        complaint["complaint_id"],
-                        "Response deadline exceeded",
-                        current_timestamp()
-                    ))
+                        """,
+                        (
+                            complaint["complaint_id"],
+                            "Response deadline exceeded",
+                            current_timestamp(),
+                        ),
+                    )
 
             rule = get_deadline_rule(complaint["priority"] or "Medium")
             escalation_started = complaint["created_at"]
@@ -482,43 +502,49 @@ def update_accountability(complaints, conn):
                 continue
             if now >= start + timedelta(hours=rule["escalation_hours"]):
                 if not complaint["escalation_required"]:
-                    conn.execute("""
-                        UPDATE complaints SET escalation_required = 1 WHERE id = ?
-                    """, (complaint["id"],))
-                    conn.execute("""
+                    conn.execute(
+                        "UPDATE complaints SET escalation_required = 1 WHERE id = ?",
+                        (complaint["id"],),
+                    )
+                    conn.execute(
+                        """
                         INSERT INTO complaint_actions
                         (complaint_id, action_type, details, actor_id, actor_name, created_at)
                         VALUES (?, 'Escalation Required', ?, NULL, 'System', ?)
-                    """, (
-                        complaint["complaint_id"],
-                        "Escalation threshold exceeded",
-                        current_timestamp()
-                    ))
+                        """,
+                        (
+                            complaint["complaint_id"],
+                            "Escalation threshold exceeded",
+                            current_timestamp(),
+                        ),
+                    )
 
 
 def find_or_create_common_issue(category, ai_category, location, description, complaint_id):
     conn = get_db_connection()
     try:
-        candidates = conn.execute("""
-            SELECT id, complaint_id, category, ai_category, location, description, common_issue_id
+        candidates = conn.execute(
+            """
+            SELECT id, complaint_id, category, ai_category, location,
+                   description, common_issue_id
             FROM complaints
             WHERE complaint_id != ?
             ORDER BY id DESC
             LIMIT 500
-        """, (complaint_id,)).fetchall()
+            """,
+            (complaint_id,),
+        ).fetchall()
 
         best_issue_id = None
         best_score = 0.0
         best_candidate = None
+
         for candidate in candidates:
             category_match = (
                 ai_category == candidate["ai_category"]
                 or category == candidate["category"]
             )
-            location_match = (
-                normalize_text(location) ==
-                normalize_text(candidate["location"])
-            )
+            location_match = normalize_text(location) == normalize_text(candidate["location"])
             text_score = calculate_similarity(description, candidate["description"])
             if category_match and location_match:
                 score = text_score * 100
@@ -528,76 +554,93 @@ def find_or_create_common_issue(category, ai_category, location, description, co
                     if candidate["common_issue_id"]:
                         best_issue_id = candidate["common_issue_id"]
 
-        if best_issue_id:
-            if best_score >= 75:
-                issue = conn.execute(
-                    "SELECT id FROM common_issues WHERE id = ?",
-                    (best_issue_id,)
-                ).fetchone()
-                if issue:
-                    conn.execute("""
-                        UPDATE complaints SET common_issue_id = ? WHERE complaint_id = ?
-                    """, (best_issue_id, complaint_id))
-                    conn.execute("""
-                        INSERT OR IGNORE INTO complaint_group_members
-                        (complaint_id, common_issue_id, added_at)
-                        VALUES (?, ?, ?)
-                    """, (complaint_id, best_issue_id, current_timestamp()))
-                    conn.execute("""
-                        UPDATE common_issues
-                        SET member_count = (
-                            SELECT COUNT(*) FROM complaint_group_members
-                            WHERE common_issue_id = ?
-                        ), updated_at = ?
-                        WHERE id = ?
-                    """, (best_issue_id, current_timestamp(), best_issue_id))
-                    conn.commit()
-                    return best_issue_id
-
-        if best_score >= 85:
-            cursor = conn.execute("""
-                INSERT INTO common_issues
-                (title, category, location, description, status, confirmed, member_count, created_at, updated_at)
-                VALUES (?, ?, ?, ?, 'Under Review', 0, 1, ?, ?)
-            """, (
-                f"{ai_category or category} issue at {location}",
-                ai_category or category,
-                location,
-                description,
-                current_timestamp(),
-                current_timestamp()
-            ))
-            issue_id = cursor.lastrowid
-            conn.execute("""
-                UPDATE complaints SET common_issue_id = ? WHERE complaint_id = ?
-            """, (issue_id, complaint_id))
-            if best_candidate:
-                conn.execute("""
-                    UPDATE complaints SET common_issue_id = ? WHERE complaint_id = ?
-                """, (issue_id, best_candidate["complaint_id"]))
-            conn.execute("""
-                INSERT OR IGNORE INTO complaint_group_members
-                (complaint_id, common_issue_id, added_at)
-                VALUES (?, ?, ?)
-            """, (complaint_id, issue_id, current_timestamp()))
-            if best_candidate:
-                conn.execute("""
+        if best_issue_id and best_score >= 75:
+            issue = conn.execute(
+                "SELECT id FROM common_issues WHERE id = ?",
+                (best_issue_id,),
+            ).fetchone()
+            if issue:
+                conn.execute(
+                    "UPDATE complaints SET common_issue_id = ? WHERE complaint_id = ?",
+                    (best_issue_id, complaint_id),
+                )
+                conn.execute(
+                    """
                     INSERT OR IGNORE INTO complaint_group_members
                     (complaint_id, common_issue_id, added_at)
                     VALUES (?, ?, ?)
-                """, (
-                    best_candidate["complaint_id"],
-                    issue_id,
-                    current_timestamp()
-                ))
-            conn.execute("""
+                    """,
+                    (complaint_id, best_issue_id, current_timestamp()),
+                )
+                conn.execute(
+                    """
+                    UPDATE common_issues
+                    SET member_count = (
+                        SELECT COUNT(*) FROM complaint_group_members
+                        WHERE common_issue_id = ?
+                    ), updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (best_issue_id, current_timestamp(), best_issue_id),
+                )
+                conn.commit()
+                return best_issue_id
+
+        if best_score >= 85:
+            cursor = conn.execute(
+                """
+                INSERT INTO common_issues
+                (title, category, location, description, status,
+                 confirmed, member_count, created_at, updated_at)
+                VALUES (?, ?, ?, ?, 'Under Review', 0, 1, ?, ?)
+                """,
+                (
+                    f"{ai_category or category} issue at {location}",
+                    ai_category or category,
+                    location,
+                    description,
+                    current_timestamp(),
+                    current_timestamp(),
+                ),
+            )
+            issue_id = cursor.lastrowid
+            conn.execute(
+                "UPDATE complaints SET common_issue_id = ? WHERE complaint_id = ?",
+                (issue_id, complaint_id),
+            )
+            if best_candidate:
+                conn.execute(
+                    "UPDATE complaints SET common_issue_id = ? WHERE complaint_id = ?",
+                    (issue_id, best_candidate["complaint_id"]),
+                )
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO complaint_group_members
+                (complaint_id, common_issue_id, added_at)
+                VALUES (?, ?, ?)
+                """,
+                (complaint_id, issue_id, current_timestamp()),
+            )
+            if best_candidate:
+                conn.execute(
+                    """
+                    INSERT OR IGNORE INTO complaint_group_members
+                    (complaint_id, common_issue_id, added_at)
+                    VALUES (?, ?, ?)
+                    """,
+                    (best_candidate["complaint_id"], issue_id, current_timestamp()),
+                )
+            conn.execute(
+                """
                 UPDATE common_issues
                 SET member_count = (
                     SELECT COUNT(*) FROM complaint_group_members
                     WHERE common_issue_id = ?
                 ), updated_at = ?
                 WHERE id = ?
-            """, (issue_id, current_timestamp(), issue_id))
+                """,
+                (issue_id, current_timestamp(), issue_id),
+            )
             conn.commit()
             return issue_id
 
@@ -606,32 +649,22 @@ def find_or_create_common_issue(category, ai_category, location, description, co
         conn.close()
 
 
-# =========================================================
 # TEXT PROCESSING & DUPLICATE DETECTION
-# =========================================================
-
 def normalize_text(text):
     text = (text or "").lower().strip()
     return re.sub(r"\s+", " ", text)
 
 
 def calculate_similarity(text1, text2):
-    text1 = translate(text1)
-    text2 = translate(text2)
-
-    text1 = normalize_text(text1)
-    text2 = normalize_text(text2)
-
+    text1 = normalize_text(translate(text1))
+    text2 = normalize_text(translate(text2))
     if not text1 or not text2:
         return 0.0
-
     sequence_score = SequenceMatcher(None, text1, text2).ratio()
     words1 = set(text1.split())
     words2 = set(text2.split())
-
     union = words1 | words2
     jaccard_score = len(words1 & words2) / len(union) if union else 0.0
-
     return sequence_score * 0.65 + jaccard_score * 0.35
 
 
@@ -649,99 +682,68 @@ def detect_duplicate(category, ai_category, location, description):
 
     best_match = None
     highest_score = 0.0
-
     for complaint in existing:
-        text_score = calculate_similarity(
-            description, complaint["description"]
-        )
-
+        text_score = calculate_similarity(description, complaint["description"])
         category_match = (
             ai_category == complaint["ai_category"]
             or category == complaint["category"]
         )
-        location_match = (
-            normalize_text(location) ==
-            normalize_text(complaint["location"])
-        )
-
+        location_match = normalize_text(location) == normalize_text(complaint["location"])
         score = text_score * 80
         if category_match:
             score += 10
         if location_match:
             score += 10
         score = min(score, 100)
-
         if score > highest_score:
             highest_score = score
             best_match = complaint["complaint_id"]
 
     if best_match and highest_score >= 65:
         return best_match, round(highest_score, 2)
-
     return None, round(highest_score, 2)
 
 
-# =========================================================
 # UPLOAD VALIDATION
-# =========================================================
-
 def has_valid_image_signature(file_storage, extension):
-    """Check basic file signatures; extension alone is not trusted."""
     header = file_storage.stream.read(12)
     file_storage.stream.seek(0)
-
     if extension in {".jpg", ".jpeg"}:
         return header.startswith(b"\xff\xd8\xff")
     if extension == ".png":
         return header.startswith(b"\x89PNG\r\n\x1a\n")
     if extension == ".webp":
-        return (
-            len(header) >= 12
-            and header[:4] == b"RIFF"
-            and header[8:12] == b"WEBP"
-        )
+        return len(header) >= 12 and header[:4] == b"RIFF" and header[8:12] == b"WEBP"
     return False
 
 
 def save_evidence(file_storage):
     if not file_storage or not file_storage.filename:
         return None
-
     safe_name = secure_filename(file_storage.filename)
     extension = os.path.splitext(safe_name)[1].lower()
-
     if extension not in ALLOWED_IMAGE_EXTENSIONS:
         raise ValueError("Only JPG, JPEG, PNG and WEBP images are allowed.")
-
     if not has_valid_image_signature(file_storage, extension):
         raise ValueError("The uploaded file does not appear to be a valid image.")
-
     filename = f"{uuid.uuid4().hex}{extension}"
     destination = os.path.join(app.config["UPLOAD_FOLDER"], filename)
     file_storage.save(destination)
     return filename
 
 
-# =========================================================
 # HOME
-# =========================================================
-
 @app.route("/")
 def home():
     return render_template("index.html")
 
 
-# =========================================================
 # CITIZEN REGISTRATION
-# =========================================================
-
 @app.route("/citizen/register", methods=["GET", "POST"])
 def citizen_register():
     if "citizen_id" in session:
         return redirect(url_for("citizen_dashboard"))
-
     error = None
-
     if request.method == "POST":
         full_name = request.form.get("full_name", "").strip()
         email = request.form.get("email", "").strip().lower()
@@ -753,10 +755,7 @@ def citizen_register():
             error = "Please fill in all fields."
         elif len(full_name) > 100 or len(phone) > 20:
             error = "Please check the name or phone number length."
-        elif not re.match(
-            r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$",
-            email
-        ):
+        elif not re.match(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$", email):
             error = "Please enter a valid email address."
         elif len(password) < 8:
             error = "Password must contain at least 8 characters."
@@ -765,23 +764,27 @@ def citizen_register():
         else:
             conn = get_db_connection()
             try:
-                existing = conn.execute("""
-                    SELECT id FROM citizens
-                    WHERE email = ? OR phone = ?
-                """, (email, phone)).fetchone()
-
+                existing = conn.execute(
+                    "SELECT id FROM citizens WHERE email = ? OR phone = ?",
+                    (email, phone),
+                ).fetchone()
                 if existing:
                     error = "Email or phone number already registered."
                 else:
-                    conn.execute("""
+                    conn.execute(
+                        """
                         INSERT INTO citizens
                         (full_name, email, phone, password_hash, created_at)
                         VALUES (?, ?, ?, ?, ?)
-                    """, (
-                        full_name, email, phone,
-                        generate_password_hash(password),
-                        current_timestamp()
-                    ))
+                        """,
+                        (
+                            full_name,
+                            email,
+                            phone,
+                            generate_password_hash(password),
+                            current_timestamp(),
+                        ),
+                    )
                     conn.commit()
                     flash("Registration successful. Please login.", "success")
                     return redirect(url_for("citizen_login"))
@@ -790,28 +793,23 @@ def citizen_register():
                 error = "Email or phone number already exists."
             finally:
                 conn.close()
-
     return render_template("citizen_register.html", error=error)
 
 
-# =========================================================
 # CITIZEN LOGIN / LOGOUT
-# =========================================================
-
 @app.route("/citizen/login", methods=["GET", "POST"])
 def citizen_login():
     if "citizen_id" in session:
         return redirect(url_for("citizen_dashboard"))
-
     error = None
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
-
         conn = get_db_connection()
         try:
             citizen = conn.execute(
-                "SELECT * FROM citizens WHERE email = ?", (email,)
+                "SELECT * FROM citizens WHERE email = ?",
+                (email,),
             ).fetchone()
         finally:
             conn.close()
@@ -821,9 +819,7 @@ def citizen_login():
             session["citizen_id"] = citizen["id"]
             session["citizen_name"] = citizen["full_name"]
             return redirect(url_for("citizen_dashboard"))
-
         error = "Invalid email or password."
-
     return render_template("citizen_login.html", error=error)
 
 
@@ -835,10 +831,7 @@ def citizen_logout():
     return redirect(url_for("citizen_login"))
 
 
-# =========================================================
 # CITIZEN DASHBOARD & COMPLAINT HISTORY
-# =========================================================
-
 @app.route("/citizen/dashboard")
 @citizen_required
 def citizen_dashboard():
@@ -847,20 +840,24 @@ def citizen_dashboard():
     try:
         total = conn.execute(
             "SELECT COUNT(*) FROM complaints WHERE citizen_id = ?",
-            (citizen_id,)
+            (citizen_id,),
         ).fetchone()[0]
-
-        pending = conn.execute("""
+        pending = conn.execute(
+            """
             SELECT COUNT(*) FROM complaints
             WHERE citizen_id = ? AND status != 'Resolved'
-        """, (citizen_id,)).fetchone()[0]
-
-        resolved = conn.execute("""
+            """,
+            (citizen_id,),
+        ).fetchone()[0]
+        resolved = conn.execute(
+            """
             SELECT COUNT(*) FROM complaints
             WHERE citizen_id = ? AND status = 'Resolved'
-        """, (citizen_id,)).fetchone()[0]
-
-        complaints = conn.execute("""
+            """,
+            (citizen_id,),
+        ).fetchone()[0]
+        complaints = conn.execute(
+            """
             SELECT id, complaint_id, category, ai_category, priority,
                    location, status, created_at, duplicate_of, duplicate_score,
                    is_emergency, deadline_at, escalation_required
@@ -868,7 +865,9 @@ def citizen_dashboard():
             WHERE citizen_id = ?
             ORDER BY id DESC
             LIMIT 10
-        """, (citizen_id,)).fetchall()
+            """,
+            (citizen_id,),
+        ).fetchall()
     finally:
         conn.close()
 
@@ -878,7 +877,7 @@ def citizen_dashboard():
         total=total,
         pending=pending,
         resolved=resolved,
-        complaints=complaints
+        complaints=complaints,
     )
 
 
@@ -887,7 +886,8 @@ def citizen_dashboard():
 def my_complaints():
     conn = get_db_connection()
     try:
-        complaints = conn.execute("""
+        complaints = conn.execute(
+            """
             SELECT c.id, c.complaint_id, c.category, c.ai_category, c.priority,
                    c.location, c.status, c.created_at, c.duplicate_of, c.duplicate_score,
                    c.is_emergency, c.deadline_at, c.escalation_required, c.common_issue_id,
@@ -896,32 +896,29 @@ def my_complaints():
             FROM complaints c
             LEFT JOIN complaint_tasks ct ON ct.complaint_id = c.complaint_id
             WHERE c.citizen_id = ?
-            ORDER BY id DESC
-        """, (session["citizen_id"],)).fetchall()
+            ORDER BY c.id DESC
+            """,
+            (session["citizen_id"],),
+        ).fetchall()
     finally:
         conn.close()
-
     return render_template("my_complaints.html", complaints=complaints)
 
 
-# =========================================================
 # ADMIN LOGIN / LOGOUT
-# =========================================================
-
 @app.route("/admin/login", methods=["GET", "POST"])
 def admin_login():
     if "admin_id" in session:
         return redirect(url_for("admin_dashboard"))
-
     error = None
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
-
         conn = get_db_connection()
         try:
             admin = conn.execute(
-                "SELECT * FROM admins WHERE username = ?", (username,)
+                "SELECT * FROM admins WHERE username = ?",
+                (username,),
             ).fetchone()
         finally:
             conn.close()
@@ -931,9 +928,7 @@ def admin_login():
             session["admin_id"] = admin["id"]
             session["admin_username"] = admin["username"]
             return redirect(url_for("admin_dashboard"))
-
         error = "Invalid username or password!"
-
     return render_template("login.html", error=error)
 
 
@@ -944,25 +939,20 @@ def admin_logout():
     return redirect(url_for("admin_login"))
 
 
-# =========================================================
 # OFFICER AUTHORIZATION & TASK MANAGEMENT
-# =========================================================
-
 @app.route("/officer/login", methods=["GET", "POST"])
 def officer_login():
     if "officer_id" in session:
         return redirect(url_for("officer_dashboard"))
-
     error = None
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
-
         conn = get_db_connection()
         try:
             officer = conn.execute(
                 "SELECT * FROM officers WHERE username = ? AND active = 1",
-                (username,)
+                (username,),
             ).fetchone()
         finally:
             conn.close()
@@ -973,9 +963,7 @@ def officer_login():
             session["officer_name"] = officer["full_name"]
             session["officer_department"] = officer["department"]
             return redirect(url_for("officer_dashboard"))
-
         error = "Invalid officer username or password."
-
     return render_template("officer_login.html", error=error)
 
 
@@ -991,19 +979,47 @@ def officer_logout():
 def officer_dashboard():
     conn = get_db_connection()
     try:
-        tasks = conn.execute("""
-            SELECT ct.*, c.category, c.location, c.priority, c.status AS complaint_status,
+        tasks = conn.execute(
+            """
+            SELECT ct.id AS id,
+                   ct.complaint_id,
+                   ct.task_description,
+                   ct.task_deadline,
+                   ct.status AS status,
+                   ct.assigned_at,
+                   ct.updated_at,
+                   ct.completed_at,
+                   c.category,
+                   c.ai_category,
+                   c.location,
+                   c.priority,
+                   c.description AS complaint_description,
+                   c.is_emergency,
+                   c.status AS complaint_status,
                    c.created_at AS complaint_created_at
             FROM complaint_tasks ct
             JOIN complaints c ON c.complaint_id = ct.complaint_id
             WHERE ct.officer_id = ?
             ORDER BY ct.task_deadline ASC
-        """, (session["officer_id"],)).fetchall()
+            """,
+            (session["officer_id"],),
+        ).fetchall()
     finally:
         conn.close()
 
-    return render_template("officer_dashboard.html", tasks=tasks)
+    total_tasks = len(tasks)
+    assigned_count = sum(1 for t in tasks if t["status"] == "Assigned")
+    in_progress_count = sum(1 for t in tasks if t["status"] == "In Progress")
+    completed_count = sum(1 for t in tasks if t["status"] == "Completed")
 
+    return render_template(
+        "officer_dashboard.html",
+        tasks=tasks,
+        total_tasks=total_tasks,
+        assigned_count=assigned_count,
+        in_progress_count=in_progress_count,
+        completed_count=completed_count,
+    )
 
 @app.route("/officer/tasks/<int:task_id>/status", methods=["POST"])
 @officer_required
@@ -1016,54 +1032,73 @@ def update_officer_task(task_id):
     try:
         task = conn.execute(
             "SELECT * FROM complaint_tasks WHERE id = ? AND officer_id = ?",
-            (task_id, session["officer_id"])
+            (task_id, session["officer_id"]),
         ).fetchone()
         if task is None:
             return "Task not found or not assigned to this officer.", 404
 
+        old_status = task["status"]
         timestamp = current_timestamp()
+
         if new_status == "Completed":
-            conn.execute("""
+            conn.execute(
+                """
                 UPDATE complaint_tasks
                 SET status = ?, updated_at = ?, completed_at = ?
                 WHERE id = ?
-            """, (new_status, timestamp, timestamp, task_id))
+                """,
+                (new_status, timestamp, timestamp, task_id),
+            )
         else:
-            conn.execute("""
+            conn.execute(
+                """
                 UPDATE complaint_tasks
                 SET status = ?, updated_at = ?, completed_at = NULL
                 WHERE id = ?
-            """, (new_status, timestamp, task_id))
+                """,
+                (new_status, timestamp, task_id),
+            )
 
-        conn.execute("""
+        conn.execute(
+            """
             INSERT INTO task_history
             (complaint_id, task_id, action_type, details, actor_id, actor_name, created_at)
             VALUES (?, ?, 'Status Updated', ?, ?, ?, ?)
-        """, (
-            task["complaint_id"],
-            task_id,
-            f"{task['status']} -> {new_status}",
-            session["officer_id"],
-            session["officer_name"],
-            timestamp
-        ))
-        conn.execute("""
+            """,
+            (
+                task["complaint_id"],
+                task_id,
+                f"{old_status} -> {new_status}",
+                session["officer_id"],
+                session["officer_name"],
+                timestamp,
+            ),
+        )
+        conn.execute(
+            """
             INSERT INTO complaint_actions
             (complaint_id, action_type, details, actor_id, actor_name, created_at)
             VALUES (?, 'Officer Task Status', ?, ?, ?, ?)
-        """, (
-            task["complaint_id"],
-            f"Officer task status changed: {task['status']} -> {new_status}",
-            session["officer_id"],
-            session["officer_name"],
-            timestamp
-        ))
+            """,
+            (
+                task["complaint_id"],
+                f"Officer task status changed: {old_status} -> {new_status}",
+                session["officer_id"],
+                session["officer_name"],
+                timestamp,
+            ),
+        )
         conn.commit()
     finally:
         conn.close()
 
-    flash("Task status updated.", "success")
-    return redirect(url_for("officer_dashboard"))
+    return render_template(
+        "task_status_updated.html",
+        complaint_id=task["complaint_id"],
+        old_status=old_status,
+        new_status=new_status,
+        updated_at=timestamp,
+    )
 
 
 @app.route("/admin/complaints/<int:complaint_id>/assign", methods=["POST"])
@@ -1072,16 +1107,14 @@ def assign_complaint(complaint_id):
     officer_id = request.form.get("officer_id", "").strip()
     task_description = request.form.get("task_description", "").strip()
     task_deadline = request.form.get("task_deadline", "").strip()
-
     if not officer_id or not task_description or not task_deadline:
         return "Officer, task description and deadline are required.", 400
     if len(task_description) > 2000:
         return "Task description is too long.", 400
-
     try:
         deadline = datetime.strptime(
             task_deadline.replace("T", " "),
-            "%Y-%m-%d %H:%M"
+            "%Y-%m-%d %H:%M",
         )
         normalized_deadline = deadline.strftime("%Y-%m-%dT%H:%M")
         officer_id_value = int(officer_id)
@@ -1092,39 +1125,41 @@ def assign_complaint(complaint_id):
     try:
         complaint = conn.execute(
             "SELECT complaint_id FROM complaints WHERE id = ?",
-            (complaint_id,)
+            (complaint_id,),
         ).fetchone()
         officer = conn.execute(
             "SELECT * FROM officers WHERE id = ? AND active = 1",
-            (officer_id_value,)
+            (officer_id_value,),
         ).fetchone()
         if complaint is None:
             return "Complaint not found.", 404
         if officer is None:
             return "Officer not found.", 404
-
         existing = conn.execute(
             "SELECT * FROM complaint_tasks WHERE complaint_id = ?",
-            (complaint["complaint_id"],)
+            (complaint["complaint_id"],),
         ).fetchone()
         timestamp = current_timestamp()
         if existing:
-            conn.execute("""
+            conn.execute(
+                """
                 UPDATE complaint_tasks
                 SET officer_id = ?, officer_name = ?, department = ?,
                     task_description = ?, task_deadline = ?, status = 'Assigned',
                     assigned_at = ?, updated_at = ?, completed_at = NULL
                 WHERE id = ?
-            """, (
-                officer["id"],
-                officer["full_name"],
-                officer["department"],
-                task_description,
-                normalized_deadline,
-                timestamp,
-                timestamp,
-                existing["id"]
-            ))
+                """,
+                (
+                    officer["id"],
+                    officer["full_name"],
+                    officer["department"],
+                    task_description,
+                    normalized_deadline,
+                    timestamp,
+                    timestamp,
+                    existing["id"],
+                ),
+            )
             task_id = existing["id"]
             action_type = "Task Reassigned"
             details = (
@@ -1132,21 +1167,24 @@ def assign_complaint(complaint_id):
                 f"to {officer['full_name']}; deadline {normalized_deadline}"
             )
         else:
-            cursor = conn.execute("""
+            cursor = conn.execute(
+                """
                 INSERT INTO complaint_tasks
                 (complaint_id, officer_id, officer_name, department,
                  task_description, task_deadline, status, assigned_at, updated_at)
                 VALUES (?, ?, ?, ?, ?, ?, 'Assigned', ?, ?)
-            """, (
-                complaint["complaint_id"],
-                officer["id"],
-                officer["full_name"],
-                officer["department"],
-                task_description,
-                normalized_deadline,
-                timestamp,
-                timestamp
-            ))
+                """,
+                (
+                    complaint["complaint_id"],
+                    officer["id"],
+                    officer["full_name"],
+                    officer["department"],
+                    task_description,
+                    normalized_deadline,
+                    timestamp,
+                    timestamp,
+                ),
+            )
             task_id = cursor.lastrowid
             action_type = "Task Assigned"
             details = (
@@ -1154,46 +1192,48 @@ def assign_complaint(complaint_id):
                 f"({officer['department']}); deadline {normalized_deadline}"
             )
 
-        conn.execute("""
+        conn.execute(
+            """
             INSERT INTO task_history
             (complaint_id, task_id, action_type, details, actor_id, actor_name, created_at)
             VALUES (?, ?, ?, ?, ?, ?, ?)
-        """, (
-            complaint["complaint_id"],
-            task_id,
-            action_type,
-            details,
-            session["admin_id"],
-            session["admin_username"],
-            timestamp
-        ))
-        conn.execute("""
+            """,
+            (
+                complaint["complaint_id"],
+                task_id,
+                action_type,
+                details,
+                session.get("admin_id"),
+                session.get("admin_username"),
+                timestamp,
+            ),
+        )
+        conn.execute(
+            """
             INSERT INTO complaint_actions
             (complaint_id, action_type, details, actor_id, actor_name, created_at)
             VALUES (?, ?, ?, ?, ?, ?)
-        """, (
-            complaint["complaint_id"],
-            action_type,
-            details,
-            session["admin_id"],
-            session["admin_username"],
-            timestamp
-        ))
+            """,
+            (
+                complaint["complaint_id"],
+                action_type,
+                details,
+                session.get("admin_id"),
+                session.get("admin_username"),
+                timestamp,
+            ),
+        )
         conn.commit()
     except (TypeError, ValueError):
         conn.rollback()
         return "Invalid officer selection.", 400
     finally:
         conn.close()
-
     flash("Complaint assignment saved.", "success")
     return redirect(url_for("admin_dashboard"))
 
 
-# =========================================================
 # COMPLAINT SUBMISSION
-# =========================================================
-
 @app.route("/submit", methods=["GET", "POST"])
 def submit_complaint():
     if request.method == "GET":
@@ -1206,13 +1246,8 @@ def submit_complaint():
 
     if not all([name, category, location, description]):
         return "Please fill in all required fields.", 400
-
-    if (
-        len(name) > 100 or len(category) > 50
-        or len(location) > 150 or len(description) > 5000
-    ):
+    if len(name) > 100 or len(category) > 50 or len(location) > 150 or len(description) > 5000:
         return "One or more fields exceed the allowed length.", 400
-
     if category not in ALLOWED_CATEGORIES:
         return "Invalid complaint category.", 400
 
@@ -1227,28 +1262,39 @@ def submit_complaint():
     if is_emergency:
         priority = "High"
     deadline_at = calculate_deadline(priority)
-
     duplicate_of, duplicate_score = detect_duplicate(
         category, ai_category, location, description
     )
-
     complaint_id = "CL-" + uuid.uuid4().hex[:8].upper()
+
     conn = get_db_connection()
     try:
-        conn.execute("""
+        conn.execute(
+            """
             INSERT INTO complaints (
                 complaint_id, name, category, ai_category, priority,
-                location, description, evidence, duplicate_of,
-                duplicate_score, created_at, citizen_id, is_emergency,
-                deadline_at
+                location, description, evidence, duplicate_of, duplicate_score,
+                created_at, citizen_id, is_emergency, deadline_at
             )
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            complaint_id, name, category, ai_category, priority,
-            location, description, evidence, duplicate_of,
-            duplicate_score, current_timestamp(), session.get("citizen_id"),
-            is_emergency, deadline_at
-        ))
+            """,
+            (
+                complaint_id,
+                name,
+                category,
+                ai_category,
+                priority,
+                location,
+                description,
+                evidence,
+                duplicate_of,
+                duplicate_score,
+                current_timestamp(),
+                session.get("citizen_id"),
+                is_emergency,
+                deadline_at,
+            ),
+        )
         conn.commit()
     except Exception:
         conn.rollback()
@@ -1264,17 +1310,20 @@ def submit_complaint():
 
     action_conn = get_db_connection()
     try:
-        action_conn.execute("""
+        action_conn.execute(
+            """
             INSERT INTO complaint_actions
             (complaint_id, action_type, details, actor_id, actor_name, created_at)
             VALUES (?, 'Submitted', ?, ?, ?, ?)
-        """, (
-            complaint_id,
-            "Complaint submitted",
-            session.get("citizen_id"),
-            session.get("citizen_name"),
-            current_timestamp()
-        ))
+            """,
+            (
+                complaint_id,
+                "Complaint submitted",
+                session.get("citizen_id"),
+                session.get("citizen_name"),
+                current_timestamp(),
+            ),
+        )
         action_conn.commit()
     finally:
         action_conn.close()
@@ -1282,37 +1331,18 @@ def submit_complaint():
     common_issue_id = find_or_create_common_issue(
         category, ai_category, location, description, complaint_id
     )
-
     return render_template(
         "submit_success.html",
         complaint_id=complaint_id,
         category=ai_category or category,
         priority=priority or "Medium",
         duplicate_of=duplicate_of,
-        duplicate_score=duplicate_score
+        duplicate_score=duplicate_score,
+        common_issue_id=common_issue_id,
     )
-    
-    result = (
-        f"Complaint submitted successfully! Your ID: {complaint_id} | "
-        f"AI Category: {ai_category} | Priority: {priority}"
-    )
-    if duplicate_of:
-        result += (
-            f" | Potential Duplicate: {duplicate_of}"
-            f" | Similarity: {duplicate_score}%"
-        )
-    if is_emergency:
-        result += " | Emergency: High Priority"
-    if common_issue_id:
-        result += f" | Added to Common Issue: #{common_issue_id}"
-
-    return result
 
 
-# =========================================================
 # ADMIN DASHBOARD & ANALYTICS
-# =========================================================
-
 @app.route("/admin")
 @login_required
 def admin_dashboard():
@@ -1324,52 +1354,40 @@ def admin_dashboard():
         update_accountability(complaints_all, conn)
         conn.commit()
 
-        total = conn.execute(
-            "SELECT COUNT(*) FROM complaints"
+        total = conn.execute("SELECT COUNT(*) FROM complaints").fetchone()[0]
+        pending = conn.execute(
+            "SELECT COUNT(*) FROM complaints WHERE status != 'Resolved'"
         ).fetchone()[0]
-
-        pending = conn.execute("""
-            SELECT COUNT(*) FROM complaints WHERE status != 'Resolved'
-        """).fetchone()[0]
-
-        resolved = conn.execute("""
-            SELECT COUNT(*) FROM complaints WHERE status = 'Resolved'
-        """).fetchone()[0]
-
+        resolved = conn.execute(
+            "SELECT COUNT(*) FROM complaints WHERE status = 'Resolved'"
+        ).fetchone()[0]
         category_stats = conn.execute("""
-            SELECT COALESCE(ai_category, 'Unknown') AS category,
-                   COUNT(*) AS count
+            SELECT COALESCE(ai_category, 'Unknown') AS category, COUNT(*) AS count
             FROM complaints
             GROUP BY ai_category
             ORDER BY count DESC
         """).fetchall()
-
         priority_stats = conn.execute("""
-            SELECT COALESCE(priority, 'Unknown') AS priority,
-                   COUNT(*) AS count
+            SELECT COALESCE(priority, 'Unknown') AS priority, COUNT(*) AS count
             FROM complaints
             GROUP BY priority
             ORDER BY count DESC
         """).fetchall()
-
         location_stats = conn.execute("""
-         SELECT location, COUNT(*) AS count
-         FROM complaints
-         GROUP BY location
-         ORDER BY count DESC
+            SELECT location, COUNT(*) AS count
+            FROM complaints
+            GROUP BY location
+            ORDER BY count DESC
         """).fetchall()
-
         emergency_count = conn.execute(
             "SELECT COUNT(*) FROM complaints WHERE is_emergency = 1"
         ).fetchone()[0]
         escalated_count = conn.execute(
             "SELECT COUNT(*) FROM complaints WHERE escalation_required = 1"
         ).fetchone()[0]
-
         complaints = conn.execute(
             "SELECT * FROM complaints ORDER BY id DESC"
         ).fetchall()
-
         common_issues = conn.execute("""
             SELECT ci.*, COUNT(cgm.complaint_id) AS member_count_live
             FROM common_issues ci
@@ -1378,27 +1396,24 @@ def admin_dashboard():
             GROUP BY ci.id
             ORDER BY ci.updated_at DESC
         """).fetchall()
+        tasks = conn.execute(
+            "SELECT * FROM complaint_tasks ORDER BY task_deadline ASC"
+        ).fetchall()
+        tasks_by_complaint = {task["complaint_id"]: task for task in tasks}
 
-        tasks = conn.execute("""
-            SELECT * FROM complaint_tasks
-            ORDER BY task_deadline ASC
-        """).fetchall()
-        tasks_by_complaint = {
-            task["complaint_id"]: task for task in tasks
-        }
         overdue_task_ids = set()
         for task in tasks:
             if task["status"] == "Completed":
                 continue
             raw_deadline = (task["task_deadline"] or "").replace("T", " ")
-            try:
-                deadline = datetime.strptime(raw_deadline, "%Y-%m-%d %H:%M")
-            except ValueError:
+            deadline = None
+            for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S"):
                 try:
-                    deadline = datetime.strptime(raw_deadline, "%Y-%m-%d %H:%M:%S")
+                    deadline = datetime.strptime(raw_deadline, fmt)
+                    break
                 except ValueError:
                     continue
-            if datetime.now() >= deadline:
+            if deadline and datetime.now() >= deadline:
                 overdue_task_ids.add(task["complaint_id"])
         overdue_task_count = len(overdue_task_ids)
 
@@ -1416,25 +1431,17 @@ def admin_dashboard():
                 continue
             filtered.append(complaint)
 
-        if sort_name == "oldest":
-            filtered.sort(
-                key=lambda row: row["created_at"] or "",
-                reverse=False
-            )
-        else:
-            filtered.sort(
-                key=lambda row: row["created_at"] or "",
-                reverse=True
-            )
-
+        filtered.sort(
+            key=lambda row: row["created_at"] or "",
+            reverse=(sort_name != "oldest"),
+        )
         complaints = filtered
+
         long_pending_count = sum(
-            1 for complaint in complaints_all
-            if is_long_pending(complaint)
+            1 for complaint in complaints_all if is_long_pending(complaint)
         )
         long_pending_ids = {
-            complaint["id"] for complaint in complaints_all
-            if is_long_pending(complaint)
+            complaint["id"] for complaint in complaints_all if is_long_pending(complaint)
         }
         deadline_rules = conn.execute(
             "SELECT * FROM deadline_rules ORDER BY priority"
@@ -1444,8 +1451,23 @@ def admin_dashboard():
             WHERE active = 1
             ORDER BY department, full_name
         """).fetchall()
+        officers = conn.execute("""
+            SELECT * FROM officers
+            WHERE active = 1
+            ORDER BY department, full_name
+        """).fetchall()
+        officer_notifications = conn.execute(
+            """
+            SELECT complaint_id, details, actor_name, created_at
+            FROM complaint_actions
+            WHERE action_type = 'Officer Task Status'
+            ORDER BY id DESC
+            LIMIT 10
+            """
+            ).fetchall()
     finally:
         conn.close()
+   
 
     return render_template(
         "admin_dashboard.html",
@@ -1467,72 +1489,70 @@ def admin_dashboard():
         overdue_task_ids=overdue_task_ids,
         overdue_task_count=overdue_task_count,
         active_filter=request.args.get("filter", ""),
-        active_sort=request.args.get("sort", "")
+        active_sort=request.args.get("sort", ""),
+        officer_notifications=officer_notifications,
     )
 
 
-# =========================================================
 # UPDATE STATUS & WRITE AUDIT LOG
-# =========================================================
-
 @app.route("/update_status/<int:complaint_id>", methods=["POST"])
 @login_required
 def update_status(complaint_id):
     new_status = request.form.get("status", "").strip()
     if new_status not in ALLOWED_STATUSES:
         return "Invalid status.", 400
-
     conn = get_db_connection()
     try:
-        complaint = conn.execute("""
-            SELECT complaint_id, status
-            FROM complaints WHERE id = ?
-        """, (complaint_id,)).fetchone()
-
+        complaint = conn.execute(
+            "SELECT complaint_id, status FROM complaints WHERE id = ?",
+            (complaint_id,),
+        ).fetchone()
         if complaint is None:
             return "Complaint not found.", 404
-
         old_status = complaint["status"]
-
         if old_status != new_status:
-            conn.execute("""
-                UPDATE complaints SET status = ? WHERE id = ?
-            """, (new_status, complaint_id))
-
-            conn.execute("""
+            conn.execute(
+                "UPDATE complaints SET status = ? WHERE id = ?",
+                (new_status, complaint_id),
+            )
+            conn.execute(
+                """
                 INSERT INTO audit_logs (
                     complaint_id, admin_id, admin_username,
                     old_status, new_status, changed_at
                 )
                 VALUES (?, ?, ?, ?, ?, ?)
-            """, (
-                complaint["complaint_id"],
-                session.get("admin_id"),
-                session.get("admin_username"),
-                old_status,
-                new_status,
-                current_timestamp()
-            ))
-            conn.execute("""
+                """,
+                (
+                    complaint["complaint_id"],
+                    session.get("admin_id"),
+                    session.get("admin_username"),
+                    old_status,
+                    new_status,
+                    current_timestamp(),
+                ),
+            )
+            conn.execute(
+                """
                 INSERT INTO complaint_actions
                 (complaint_id, action_type, details, actor_id, actor_name, created_at)
                 VALUES (?, 'Status Changed', ?, ?, ?, ?)
-            """, (
-                complaint["complaint_id"],
-                f"{old_status} -> {new_status}",
-                session.get("admin_id"),
-                session.get("admin_username"),
-                current_timestamp()
-            ))
-
-        conn.commit()
+                """,
+                (
+                    complaint["complaint_id"],
+                    f"{old_status} -> {new_status}",
+                    session.get("admin_id"),
+                    session.get("admin_username"),
+                    current_timestamp(),
+                ),
+            )
+            conn.commit()
     except Exception:
         conn.rollback()
         logger.exception("Status update failed")
         return "Unable to update complaint status.", 500
     finally:
         conn.close()
-
     flash("Complaint status updated successfully.", "success")
     return redirect(url_for("admin_dashboard"))
 
@@ -1543,35 +1563,39 @@ def escalate_complaint(complaint_id):
     authority = request.form.get("authority", "").strip()[:150]
     if not authority:
         return "Please specify the higher authority.", 400
-
     conn = get_db_connection()
     try:
         complaint = conn.execute(
             "SELECT complaint_id FROM complaints WHERE id = ?",
-            (complaint_id,)
+            (complaint_id,),
         ).fetchone()
         if complaint is None:
             return "Complaint not found.", 404
-        conn.execute("""
+        conn.execute(
+            """
             UPDATE complaints
             SET escalation_required = 1, escalated_at = ?, escalated_to = ?
             WHERE id = ?
-        """, (current_timestamp(), authority, complaint_id))
-        conn.execute("""
+            """,
+            (current_timestamp(), authority, complaint_id),
+        )
+        conn.execute(
+            """
             INSERT INTO complaint_actions
             (complaint_id, action_type, details, actor_id, actor_name, created_at)
             VALUES (?, 'Escalated', ?, ?, ?, ?)
-        """, (
-            complaint["complaint_id"],
-            f"Escalated to {authority}",
-            session.get("admin_id"),
-            session.get("admin_username"),
-            current_timestamp()
-        ))
+            """,
+            (
+                complaint["complaint_id"],
+                f"Escalated to {authority}",
+                session.get("admin_id"),
+                session.get("admin_username"),
+                current_timestamp(),
+            ),
+        )
         conn.commit()
     finally:
         conn.close()
-
     flash("Complaint escalated and recorded.", "success")
     return redirect(url_for("admin_dashboard"))
 
@@ -1589,14 +1613,16 @@ def update_deadline_rules():
                 continue
         except (TypeError, ValueError):
             continue
-
         conn = get_db_connection()
         try:
-            conn.execute("""
+            conn.execute(
+                """
                 UPDATE deadline_rules
                 SET deadline_hours = ?, escalation_hours = ?
                 WHERE priority = ?
-            """, (deadline_value, escalation_value, priority))
+                """,
+                (deadline_value, escalation_value, priority),
+            )
             conn.commit()
         finally:
             conn.close()
@@ -1609,11 +1635,11 @@ def update_deadline_rules():
         for complaint in complaints:
             deadline_at = calculate_deadline(
                 complaint["priority"] or "Medium",
-                complaint["created_at"]
+                complaint["created_at"],
             )
             conn.execute(
                 "UPDATE complaints SET deadline_at = ? WHERE id = ?",
-                (deadline_at, complaint["id"])
+                (deadline_at, complaint["id"]),
             )
         conn.commit()
     finally:
@@ -1630,15 +1656,18 @@ def confirm_common_issue(issue_id):
     try:
         issue = conn.execute(
             "SELECT id FROM common_issues WHERE id = ?",
-            (issue_id,)
+            (issue_id,),
         ).fetchone()
         if issue is None:
             return "Common issue not found.", 404
-        conn.execute("""
+        conn.execute(
+            """
             UPDATE common_issues
             SET confirmed = 1, status = 'Confirmed', updated_at = ?
             WHERE id = ?
-        """, (current_timestamp(), issue_id))
+            """,
+            (current_timestamp(), issue_id),
+        )
         conn.commit()
     finally:
         conn.close()
@@ -1646,79 +1675,71 @@ def confirm_common_issue(issue_id):
     return redirect(url_for("admin_dashboard"))
 
 
-# =========================================================
 # ADMIN AUDIT LOGS
-# =========================================================
-
 @app.route("/admin/audit-logs")
 @login_required
 def audit_logs():
     conn = get_db_connection()
     try:
-        logs = conn.execute("""
-            SELECT * FROM audit_logs ORDER BY id DESC LIMIT 500
-        """).fetchall()
-        actions = conn.execute("""
-            SELECT * FROM complaint_actions ORDER BY id DESC LIMIT 500
-        """).fetchall()
-        task_history = conn.execute("""
-            SELECT * FROM task_history ORDER BY id DESC LIMIT 500
-        """).fetchall()
+        logs = conn.execute(
+            "SELECT * FROM audit_logs ORDER BY id DESC LIMIT 500"
+        ).fetchall()
+        actions = conn.execute(
+            "SELECT * FROM complaint_actions ORDER BY id DESC LIMIT 500"
+        ).fetchall()
+        task_history = conn.execute(
+            "SELECT * FROM task_history ORDER BY id DESC LIMIT 500"
+        ).fetchall()
     finally:
         conn.close()
-
     return render_template(
         "audit_logs.html",
         logs=logs,
         actions=actions,
-        task_history=task_history
+        task_history=task_history,
     )
 
 
-# =========================================================
 # PUBLIC COMPLAINT TRACKING (PRIVACY-BY-DESIGN)
-# =========================================================
-
 @app.route("/track", methods=["GET", "POST"])
 def track_complaint():
     complaint = None
     assigned_task = None
     message = None
     can_view_details = False
-
     if request.method == "POST":
-        complaint_id = request.form.get(
-            "complaint_id", ""
-        ).strip().upper()
-
+        complaint_id = request.form.get("complaint_id", "").strip().upper()
         if not re.fullmatch(r"CL-[A-F0-9]{8}", complaint_id):
             message = "Please enter a valid Complaint ID."
         else:
             conn = get_db_connection()
             try:
-                complaint = conn.execute("""
+                complaint = conn.execute(
+                    """
                     SELECT complaint_id, name, category, ai_category,
-                           location, description, evidence,
-                           priority, status, created_at, citizen_id,
-                           is_emergency, deadline_at, escalation_required
+                           location, description, evidence, priority, status,
+                           created_at, citizen_id, is_emergency, deadline_at,
+                           escalation_required
                     FROM complaints
                     WHERE complaint_id = ?
-                """, (complaint_id,)).fetchone()
+                    """,
+                    (complaint_id,),
+                ).fetchone()
                 if complaint:
-                    assigned_task = conn.execute("""
-                        SELECT officer_name, department, task_description,
-                               task_deadline, status, assigned_at, updated_at,
-                               completed_at
+                    assigned_task = conn.execute(
+                        """
+                        SELECT officer_name, department, task_deadline,
+                               status, assigned_at, completed_at
                         FROM complaint_tasks
                         WHERE complaint_id = ?
-                    """, (complaint_id,)).fetchone()
+                        """,
+                        (complaint_id,),
+                    ).fetchone()
             finally:
                 conn.close()
 
             if complaint is None:
-                message = (
-                    "No complaint found. Please check your Complaint ID."
-                )
+                message = "No complaint found. Please check your Complaint ID."
             else:
                 is_admin = "admin_id" in session
                 is_owner = (
@@ -1730,16 +1751,13 @@ def track_complaint():
     return render_template(
         "track_complaint.html",
         complaint=complaint,
+        assigned_task=assigned_task,
         message=message,
         can_view_details=can_view_details,
-        assigned_task=assigned_task,
     )
 
 
-# =========================================================
 # ERROR HANDLERS
-# =========================================================
-
 @app.errorhandler(413)
 def request_too_large(_error):
     return "Upload too large. Maximum allowed request size is 5 MB.", 413
@@ -1750,13 +1768,10 @@ def page_not_found(_error):
     return "Page not found.", 404
 
 
-# =========================================================
 # RUN APPLICATION
-# =========================================================
-
 if __name__ == "__main__":
     init_db()
     init_features(app, get_db_connection, login_required)
-    app.run(
-        debug=os.environ.get("FLASK_DEBUG", "0") == "1"
-    )
+    app.run(debug=os.environ.get("FLASK_DEBUG", "0") == "1")
+
+

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Status Updated | CivicLens</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #f4f7f9;
+            color: #102a43;
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            padding: 20px;
+        }
+        .card {
+            background: #ffffff;
+            border: 1px solid #d9e2ec;
+            border-radius: 16px;
+            padding: 36px 32px;
+            max-width: 460px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 8px 24px rgba(16, 42, 67, 0.06);
+        }
+        .icon {
+            width: 56px;
+            height: 56px;
+            margin: 0 auto 18px;
+            border-radius: 50%;
+            background: #dcfce7;
+            color: #16a34a;
+            display: grid;
+            place-items: center;
+            font-size: 28px;
+            font-weight: 800;
+        }
+        h1 { font-size: 22px; font-weight: 800; margin-bottom: 6px; }
+        .sub { color: #627d98; font-size: 14px; margin-bottom: 24px; }
+        .details {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 16px;
+            text-align: left;
+            margin-bottom: 24px;
+            font-size: 14px;
+        }
+        .row {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+        }
+        .row span { color: #627d98; }
+        .row strong { color: #102a43; }
+        .transition {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin: 12px 0 4px;
+            font-weight: 700;
+            font-size: 13px;
+        }
+        .pill {
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: #e2e8f0;
+            color: #334155;
+        }
+        .pill-new {
+            background: #0f766e;
+            color: #ffffff;
+        }
+        .btn {
+            display: inline-block;
+            width: 100%;
+            padding: 12px 18px;
+            background: #0f766e;
+            color: #ffffff;
+            text-decoration: none;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 14px;
+        }
+        .btn:hover { background: #0d5c56; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div class="icon">&#10003;</div>
+        <h1>Task Status Updated</h1>
+        <p class="sub">Your progress has been saved and logged in the task history.</p>
+
+        <div class="details">
+            <div class="row">
+                <span>Complaint ID</span>
+                <strong>{{ complaint_id }}</strong>
+            </div>
+            <div class="row">
+                <span>Updated At</span>
+                <strong>{{ updated_at }}</strong>
+            </div>
+            <div class="transition">
+                <span class="pill">{{ old_status }}</span>
+                <span>&rarr;</span>
+                <span class="pill pill-new">{{ new_status }}</span>
+            </div>
+        </div>
+
+        <a href="{{ url_for('officer_dashboard') }}" class="btn">Back to Officer Dashboard</a>
+    </div>
+</body>
+</html>
