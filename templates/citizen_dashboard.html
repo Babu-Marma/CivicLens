@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Citizen Dashboard | CivicLens</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/civiclens-icon.svg') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <style>
         :root {
@@ -145,7 +146,9 @@
 </head>
 <body>
     <header class="topbar">
-        <a href="/" class="brand">CivicLens</a>
+        <a href="/" class="brand" aria-label="CivicLens home">
+            <img src="{{ url_for('static', filename='images/civiclens-logo.svg') }}" alt="CivicLens" style="display:block;width:180px;height:40px;object-fit:contain">
+        </a>
         <div class="nav-actions">
             <a href="/citizen/my-complaints" class="btn btn-secondary">My Complaints</a>
             <a href="/track" class="btn btn-ghost">Track by ID</a>
