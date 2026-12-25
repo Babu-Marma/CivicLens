@@ -25,6 +25,25 @@ body {
     font-size: 27px;
 }
 
+.brand-logo {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+}
+
+.brand-logo img {
+    display: block;
+    width: 286px;
+    max-width: 220px;
+    height: 49px;
+    object-fit: contain;
+}
+
+.brand-logo-icon {
+    width: 42px;
+    height: 42px;
+}
+
 .nav-links {
     display: flex;
     gap: 30px;
@@ -145,6 +164,12 @@ footer {
 
     .hero-buttons {
         flex-direction: column;
+    }
+
+    .brand-logo img {
+        width: 180px;
+        max-width: 180px;
+        height: 40px;
     }
 }
 

@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Complaints | CivicLens</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/civiclens-icon.svg') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <style>
         .accountability-pill,.task-status-pill {
@@ -25,7 +26,9 @@
 </head>
 <body>
     <div class="container">
-        <h1>CivicLens</h1>
+        <a class="brand-logo" href="/" aria-label="CivicLens home" style="margin-bottom:12px">
+            <img src="{{ url_for('static', filename='images/civiclens-logo.svg') }}" alt="CivicLens">
+        </a>
         <h2>My Complaints</h2>
 
         {% if complaints %}

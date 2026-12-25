@@ -5,13 +5,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Submit Complaint | CivicLens</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/civiclens-icon.svg') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
 
     <header>
         <nav class="navbar">
-            <h2>CivicLens</h2>
+            <a class="brand-logo" href="/" aria-label="CivicLens home">
+                <img src="{{ url_for('static', filename='images/civiclens-logo.svg') }}" alt="CivicLens">
+            </a>
             <a href="/">Back to Home</a>
         </nav>
     </header>

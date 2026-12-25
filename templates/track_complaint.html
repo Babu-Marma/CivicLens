@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Track Complaint | CivicLens</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/civiclens-icon.svg') }}">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -65,6 +66,14 @@
             display: grid;
             place-items: center;
             font-size: 20px;
+        }
+
+        .brand-logo-image {
+            width: 220px;
+            max-width: 220px;
+            height: 49px;
+            display: block;
+            object-fit: contain;
         }
 
         .nav-links {
@@ -602,9 +611,10 @@
 <body>
 
     <header class="navbar">
-        <a href="/" class="brand">
-            <span class="brand-icon">C</span>
-            CivicLens
+        <a href="/" class="brand" aria-label="CivicLens home">
+            <img class="brand-logo-image"
+                 src="{{ url_for('static', filename='images/civiclens-logo.svg') }}"
+                 alt="CivicLens">
         </a>
 
         <div class="nav-links">

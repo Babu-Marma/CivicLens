@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin Dashboard | CivicLens</title>
 
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/civiclens-icon.svg') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -479,7 +480,9 @@ th {
 
 <header>
 <nav class="navbar">
-    <h2>CivicLens</h2>
+    <a class="brand-logo" href="/" aria-label="CivicLens home">
+        <img src="{{ url_for('static', filename='images/civiclens-logo.svg') }}" alt="CivicLens">
+    </a>
 
     <div class="admin-nav">
         <a href="/">Home</a>
